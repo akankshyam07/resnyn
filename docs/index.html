@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Resnyn is an open-source AI research agent that explores sources, reasons through gaps, and exports structured documents."
+    />
+    <title>Resnyn | Search, reason, synthesize.</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Resnyn | Search, reason, synthesize." />
+    <meta property="og:description" content="Resnyn is an open-source AI research agent that explores sources, reasons through gaps, and exports structured documents." />
+    <meta property="og:url" content="https://github.com/S-3-ai/resnyn" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Resnyn | Search, reason, synthesize." />
+    <meta name="twitter:description" content="Resnyn is an open-source AI research agent that explores sources, reasons through gaps, and exports structured documents." />
+  </head>
+  <body>
+    <header class="site-header" data-header>
+      <a class="brand" href="#home" aria-label="Resnyn home">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>Resnyn</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary navigation">
+        <a href="#home">Home</a>
+        <a href="#how-it-works">How it works</a>
+        <a href="#get-started">Setup</a>
+        <a href="#roadmap">Roadmap</a>
+        <a href="#contributing">Contribute</a>
+        <a
+          class="repo-badge"
+          href="https://github.com/S-3-ai/resnyn"
+          target="_blank"
+          rel="noreferrer"
+          title="S-3-ai/resnyn - Open source research agent"
+          aria-label="Open S-3-ai/resnyn on GitHub"
+        >
+          <span class="repo-mark" aria-hidden="true">
+            <svg viewBox="0 0 16 16" role="img">
+              <path
+                d="M8 0C3.58 0 0 3.64 0 8.13c0 3.59 2.29 6.63 5.47 7.7.4.08.55-.17.55-.39 0-.19-.01-.83-.01-1.5-2.01.38-2.53-.5-2.69-.96-.09-.24-.48-.96-.82-1.16-.28-.15-.68-.53-.01-.54.63-.01 1.08.59 1.23.83.72 1.23 1.87.88 2.33.67.07-.53.28-.88.51-1.08-1.78-.2-3.64-.9-3.64-4.02 0-.89.31-1.62.82-2.19-.08-.2-.36-1.04.08-2.16 0 0 .67-.22 2.2.84A7.43 7.43 0 0 1 8 3.9c.68 0 1.36.09 2 .27 1.53-1.06 2.2-.84 2.2-.84.44 1.12.16 1.96.08 2.16.51.57.82 1.3.82 2.19 0 3.13-1.87 3.82-3.65 4.02.29.25.54.74.54 1.5 0 1.08-.01 1.95-.01 2.22 0 .22.15.47.55.39A8.03 8.03 0 0 0 16 8.13C16 3.64 12.42 0 8 0Z"
+              />
+            </svg>
+          </span>
+          <span>GitHub</span>
+        </a>
+      </nav>
+    </header>
+
+    <main id="home">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-bg" aria-hidden="true">
+          <div class="grid-layer" data-parallax="0.12"></div>
+          <div class="glow glow-a" data-parallax="0.22"></div>
+          <div class="glow glow-b" data-parallax="0.16"></div>
+        </div>
+
+        <div class="hero-content" data-hero-copy>
+          <p class="pronunciation">pronounced “reasonin’”</p>
+          <h1 id="hero-title">Resnyn</h1>
+          <p class="hero-kicker">Search, reason, synthesize.</p>
+          <p class="hero-description">
+            An open-source AI research agent that explores sources, reasons through gaps,
+            and exports structured documents.
+          </p>
+          <div class="hero-actions" aria-label="Primary actions">
+            <a
+              class="button button-primary"
+              href="https://github.com/S-3-ai/resnyn"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Star on GitHub
+            </a>
+            <a class="button button-secondary" href="#get-started">Setup Guide</a>
+          </div>
+        </div>
+
+        <div class="hero-visual" aria-hidden="true">
+          <div class="orbit-line orbit-one" data-parallax="0.18"></div>
+          <div class="orbit-line orbit-two" data-parallax="0.28"></div>
+
+          <article class="float-card source-card" data-parallax="0.34">
+            <span class="card-label">Search</span>
+            <strong>Pages · repos · videos · notes</strong>
+            <p>Collect useful sources without losing the thread.</p>
+            <div class="source-chips" aria-hidden="true">
+              <span>Web page</span>
+              <span>Video</span>
+              <span>Notes</span>
+            </div>
+          </article>
+
+          <article class="float-card graph-card" data-parallax="0.44">
+            <span class="card-label">Reason</span>
+            <strong>Find gaps · ask follow-ups · go deeper</strong>
+            <div class="node-graph">
+              <svg class="node-graph-svg" viewBox="0 0 230 96" aria-hidden="true">
+                <line x1="21" y1="13" x2="203" y2="45" stroke="rgba(65,230,255,0.32)" stroke-width="1"/>
+                <line x1="21" y1="13" x2="75" y2="83" stroke="rgba(128,255,191,0.26)" stroke-width="1"/>
+                <line x1="75" y1="83" x2="203" y2="45" stroke="rgba(65,230,255,0.2)" stroke-width="1"/>
+              </svg>
+              <span></span>
+              <span></span>
+              <span></span>
+            </div>
+          </article>
+
+          <article class="float-card output-card" data-parallax="0.56">
+            <span class="card-label">Synthesize</span>
+            <strong>Markdown · DOCX · PDF · Notion</strong>
+            <ul>
+              <li>Summary and findings</li>
+              <li>Source notes</li>
+              <li>Follow-up questions</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section class="section code-section" id="what-is-resnyn">
+        <div class="code-panel">
+          <div class="code-copy">
+            <p class="eyebrow">What is Resnyn?</p>
+            <h2>A locally run research engine for coding agents.</h2>
+            <p>One tool call. All planning, searching, reasoning, and writing happens inside Resnyn — your agent stays focused on building.</p>
+          </div>
+          <div class="code-window">
+            <div class="code-window-bar">
+              <span class="terminal-dot"></span>
+              <span class="terminal-dot"></span>
+              <span class="terminal-dot"></span>
+              <span class="code-window-title">research-mcp</span>
+            </div>
+            <pre class="code-window-body"><code><span class="code-cmd">$ python server.py</span>
+
+<span class="code-step">→ planning 6 queries</span>
+<span class="code-step">→ 14 sources searched in parallel</span>
+<span class="code-warn">→ gap: latency benchmarks missing</span>
+<span class="code-step">→ follow-up: "pgvector vs Pinecone latency"</span>
+<span class="code-step">→ synthesizing 8,400 tokens</span>
+<span class="code-done">→ architecture.docx written ✓</span></code></pre>
+          </div>
+        </div>
+      </section>
+
+      <section class="section offer-section" id="what-you-get">
+        <div class="section-copy">
+          <p class="eyebrow">What it offers</p>
+          <h2>The research loop, packaged as one agent tool.</h2>
+        </div>
+        <div class="offer-grid">
+          <article class="offer-card">
+            <span class="offer-icon icon-mcp" aria-hidden="true"></span>
+            <h3>One MCP call</h3>
+            <p>Expose <code>research_and_write()</code> to Claude Code, Codex, Cursor, or any MCP client.</p>
+          </article>
+          <article class="offer-card">
+            <span class="offer-icon icon-search" aria-hidden="true"></span>
+            <h3>Web and deep reads</h3>
+            <p>Use Tavily for source discovery and Firecrawl to read promising pages deeply.</p>
+          </article>
+          <article class="offer-card">
+            <span class="offer-icon icon-video" aria-hidden="true"></span>
+            <h3>Video-aware research</h3>
+            <p>Pull in YouTube search, transcripts, and optional frame annotation when useful.</p>
+          </article>
+          <article class="offer-card">
+            <span class="offer-icon icon-gap" aria-hidden="true"></span>
+            <h3>Gap detection</h3>
+            <p>Iterate through missing context, follow-up queries, and deeper comparison loops.</p>
+          </article>
+          <article class="offer-card">
+            <span class="offer-icon icon-memory" aria-hidden="true"></span>
+            <h3>Local research memory</h3>
+            <p>Save past research in ChromaDB so future runs can reuse relevant context.</p>
+          </article>
+          <article class="offer-card">
+            <span class="offer-icon icon-templates" aria-hidden="true"></span>
+            <h3>Structured outputs</h3>
+            <p>Write research reports, PRDs, architecture notes, security docs, specs, and tickets.</p>
+          </article>
+          <article class="offer-card">
+            <span class="offer-icon icon-diagram" aria-hidden="true"></span>
+            <h3>Diagram generation</h3>
+            <p>Render architecture or concept diagrams from synthesized research when relevant.</p>
+          </article>
+          <article class="offer-card">
+            <span class="offer-icon icon-export" aria-hidden="true"></span>
+            <h3>Export paths</h3>
+            <p>Write Markdown, DOCX, Notion pages, or PDF when LibreOffice is available.</p>
+          </article>
+        </div>
+      </section>
+
+      <div class="marquee-band" aria-hidden="true">
+        <div class="marquee-track">
+          <span>Claude Code</span><span class="sep">·</span><span>Cursor</span><span class="sep">·</span><span>Codex</span><span class="sep">·</span><span>Tavily</span><span class="sep">·</span><span>Firecrawl</span><span class="sep">·</span><span>YouTube</span><span class="sep">·</span><span>ChromaDB</span><span class="sep">·</span><span>Notion</span><span class="sep">·</span><span>Azure OpenAI</span><span class="sep">·</span><span>OpenAI API</span><span class="sep">·</span><span>Anthropic</span><span class="sep">·</span><span>LibreOffice</span><span class="sep">·</span><span>Claude Code</span><span class="sep">·</span><span>Cursor</span><span class="sep">·</span><span>Codex</span><span class="sep">·</span><span>Tavily</span><span class="sep">·</span><span>Firecrawl</span><span class="sep">·</span><span>YouTube</span><span class="sep">·</span><span>ChromaDB</span><span class="sep">·</span><span>Notion</span><span class="sep">·</span><span>Azure OpenAI</span><span class="sep">·</span><span>OpenAI API</span><span class="sep">·</span><span>Anthropic</span><span class="sep">·</span><span>LibreOffice</span><span class="sep">·</span>
+        </div>
+      </div>
+
+      <section class="section flow-section" id="how-it-works">
+        <div class="section-copy">
+          <p class="eyebrow">How it works</p>
+          <h2>Prompt to export, without turning research into busywork.</h2>
+        </div>
+        <div class="flow-rail" aria-hidden="true">
+          <span>Prompt</span>
+          <span>Search</span>
+          <span>Extract</span>
+          <span>Reason</span>
+          <span>Synthesize</span>
+          <span>Export</span>
+          <span class="flow-pulse"></span>
+        </div>
+        <div class="flow-grid" data-flow-grid>
+          <article class="step-card">
+            <span>01</span>
+            <h3>Prompt</h3>
+            <p>Give Resnyn a research task in natural language.</p>
+          </article>
+          <article class="step-card">
+            <span>02</span>
+            <h3>Search</h3>
+            <p>It explores useful sources and opens promising paths.</p>
+          </article>
+          <article class="step-card">
+            <span>03</span>
+            <h3>Extract</h3>
+            <p>Relevant information is pulled from pages, videos, and source notes.</p>
+          </article>
+          <article class="step-card">
+            <span>04</span>
+            <h3>Reason</h3>
+            <p>Findings are compared, gaps are followed, and tradeoffs are surfaced.</p>
+          </article>
+          <article class="step-card">
+            <span>05</span>
+            <h3>Synthesize</h3>
+            <p>Messy inputs become a coherent research output.</p>
+          </article>
+          <article class="step-card">
+            <span>06</span>
+            <h3>Export</h3>
+            <p>Write to Markdown, DOCX, or Notion. More workflows are evolving.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section use-section" id="use-cases">
+        <div class="section-copy">
+          <p class="eyebrow">Use cases</p>
+          <h2>Research workflows for people shipping real things.</h2>
+        </div>
+        <div class="roadmap-map use-graph" aria-label="Use case graph">
+          <div class="map-core">
+            <span>Resnyn</span>
+            <strong>Research engine</strong>
+          </div>
+          <svg class="map-paths" viewBox="0 0 1000 520" aria-hidden="true">
+            <path d="M500 260 C360 210 280 150 182 98" />
+            <path d="M500 260 C650 210 728 148 820 94" />
+            <path d="M500 260 C346 280 262 330 156 408" />
+            <path d="M500 260 C648 282 734 332 852 408" />
+            <path d="M500 260 C500 170 500 118 500 62" />
+            <path d="M500 260 C500 348 500 408 500 468" />
+          </svg>
+          <article class="map-node node-product" data-map-node>
+            <span>01</span>
+            <h3>Product research</h3>
+            <p>Explore users, categories, alternatives, and market questions.</p>
+          </article>
+          <article class="map-node node-technical" data-map-node>
+            <span>02</span>
+            <h3>Technical research</h3>
+            <p>Compare architectures, libraries, frameworks, and implementation paths.</p>
+          </article>
+          <article class="map-node node-competitive" data-map-node>
+            <span>03</span>
+            <h3>Competitive research</h3>
+            <p>Map products, positioning, feature surfaces, and tradeoffs.</p>
+          </article>
+          <article class="map-node node-market" data-map-node>
+            <span>04</span>
+            <h3>Market research</h3>
+            <p>Turn scattered industry signals into usable internal notes.</p>
+          </article>
+          <article class="map-node node-learning" data-map-node>
+            <span>05</span>
+            <h3>Learning a topic</h3>
+            <p>Get oriented quickly with summaries, source notes, and open questions.</p>
+          </article>
+          <article class="map-node node-docs" data-map-node>
+            <span>06</span>
+            <h3>Internal docs</h3>
+            <p>Create research reports, PRDs, architecture notes, and feature tickets.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section developer-section" id="developers">
+        <div class="developer-panel">
+          <div>
+            <p class="eyebrow">Open source developer tool</p>
+            <h2>Provider-aware by design, inspectable by default.</h2>
+            <p>Provider-specific details stay behind a small adapter — swap models without touching your research workflow.</p>
+          </div>
+          <div class="provider-stack" aria-label="Provider and tool layers">
+            <div class="provider-layer">
+              <span>Research tools</span>
+              <div class="logo-strip" aria-label="Research tool logos">
+                <div class="logo-tile logo-tavily">
+                  <i aria-hidden="true"></i>
+                  <strong>Tavily</strong>
+                </div>
+                <div class="logo-tile logo-firecrawl">
+                  <i aria-hidden="true"></i>
+                  <strong>Firecrawl</strong>
+                </div>
+                <div class="logo-tile logo-youtube">
+                  <i aria-hidden="true"></i>
+                  <strong>YouTube</strong>
+                </div>
+                <div class="logo-tile logo-knowledge">
+                  <i aria-hidden="true"></i>
+                  <strong>Model knowledge</strong>
+                </div>
+              </div>
+            </div>
+            <div class="provider-layer">
+              <span>Output layer</span>
+              <div class="logo-strip" aria-label="Output layer logos">
+                <div class="logo-tile logo-markdown">
+                  <i aria-hidden="true"></i>
+                  <strong>Markdown</strong>
+                </div>
+                <div class="logo-tile logo-docx">
+                  <i aria-hidden="true"></i>
+                  <strong>DOCX</strong>
+                </div>
+                <div class="logo-tile logo-pdf">
+                  <i aria-hidden="true"></i>
+                  <strong>PDF</strong>
+                </div>
+                <div class="logo-tile logo-notion">
+                  <i aria-hidden="true"></i>
+                  <strong>Notion</strong>
+                </div>
+                <div class="logo-tile logo-diagram">
+                  <i aria-hidden="true"></i>
+                  <strong>Diagrams</strong>
+                </div>
+              </div>
+            </div>
+            <div class="provider-note">
+              New provider APIs can be added through adapters and config work.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section get-started-section" id="get-started">
+        <div class="section-copy">
+          <p class="eyebrow">Setup Guide</p>
+          <h2>Clone the repo and follow the setup guide.</h2>
+        </div>
+        <div class="start-grid">
+          <article>
+            <h3>Setup</h3>
+            <p>Install dependencies, configure environment variables, and run the MCP server.</p>
+            <a href="https://github.com/S-3-ai/resnyn/blob/main/guides/SETUP.md" target="_blank" rel="noreferrer">Read setup guide</a>
+          </article>
+          <article>
+            <h3>Providers</h3>
+            <p>Configure Azure OpenAI, OpenAI, or Anthropic as the text provider.</p>
+            <a href="https://github.com/S-3-ai/resnyn/blob/main/guides/PROVIDERS.md" target="_blank" rel="noreferrer">View providers</a>
+          </article>
+          <article>
+            <h3>Troubleshooting</h3>
+            <p>Check common setup and runtime issues while the project evolves.</p>
+            <a href="https://github.com/S-3-ai/resnyn/blob/main/guides/TROUBLESHOOTING.md" target="_blank" rel="noreferrer">Open troubleshooting</a>
+          </article>
+          <article>
+            <h3>Development</h3>
+            <p>Understand the codebase structure, research loop, and how to add new providers or templates.</p>
+            <a href="https://github.com/S-3-ai/resnyn/blob/main/guides/DEVELOPMENT.md" target="_blank" rel="noreferrer">View development guide</a>
+          </article>
+        </div>
+      </section>
+
+      <section class="section roadmap-section" id="roadmap">
+        <div class="section-copy">
+          <p class="eyebrow">Roadmap</p>
+          <h2>Research workflows are still expanding.</h2>
+        </div>
+        <div class="road-viewport" aria-label="Resnyn roadmap">
+          <div class="road-track">
+            <div class="road-item">
+              <article class="road-card">
+                <span>01</span>
+                <h3>Citation verification</h3>
+                <p>Claims checked against gathered sources, not just listed.</p>
+              </article>
+              <div class="road-connector"></div>
+              <div class="road-pin"></div>
+            </div>
+            <div class="road-item road-item-low">
+              <article class="road-card">
+                <span>02</span>
+                <h3>Confidence scoring</h3>
+                <p>Every finding gets a certainty signal before it hits the doc.</p>
+              </article>
+              <div class="road-connector"></div>
+              <div class="road-pin"></div>
+            </div>
+            <div class="road-item">
+              <article class="road-card">
+                <span>03</span>
+                <h3>Multi-video research</h3>
+                <p>All video queries run in parallel, not just the first.</p>
+              </article>
+              <div class="road-connector"></div>
+              <div class="road-pin"></div>
+            </div>
+            <div class="road-item road-item-low">
+              <article class="road-card">
+                <span>04</span>
+                <h3>Memory refinement</h3>
+                <p>Deepen past research instead of restarting from scratch.</p>
+              </article>
+              <div class="road-connector"></div>
+              <div class="road-pin"></div>
+            </div>
+            <div class="road-item">
+              <article class="road-card">
+                <span>05</span>
+                <h3>Adaptive depth</h3>
+                <p>Research loops expand automatically when gaps remain.</p>
+              </article>
+              <div class="road-connector"></div>
+              <div class="road-pin"></div>
+            </div>
+            <div class="road-item road-item-low">
+              <article class="road-card">
+                <span>06</span>
+                <h3>Resilient exports</h3>
+                <p>Resumable Notion writes with file fallback on partial failure.</p>
+              </article>
+              <div class="road-connector"></div>
+              <div class="road-pin"></div>
+            </div>
+            <!-- Duplicated for seamless loop -->
+            <div class="road-item" aria-hidden="true">
+              <article class="road-card">
+                <span>01</span>
+                <h3>Citation verification</h3>
+                <p>Claims checked against gathered sources, not just listed.</p>
+              </article>
+              <div class="road-connector"></div>
+              <div class="road-pin"></div>
+            </div>
+            <div class="road-item road-item-low" aria-hidden="true">
+              <article class="road-card">
+                <span>02</span>
+                <h3>Confidence scoring</h3>
+                <p>Every finding gets a certainty signal before it hits the doc.</p>
+              </article>
+              <div class="road-connector"></div>
+              <div class="road-pin"></div>
+            </div>
+            <div class="road-item" aria-hidden="true">
+              <article class="road-card">
+                <span>03</span>
+                <h3>Multi-video research</h3>
+                <p>All video queries run in parallel, not just the first.</p>
+              </article>
+              <div class="road-connector"></div>
+              <div class="road-pin"></div>
+            </div>
+            <div class="road-item road-item-low" aria-hidden="true">
+              <article class="road-card">
+                <span>04</span>
+                <h3>Memory refinement</h3>
+                <p>Deepen past research instead of restarting from scratch.</p>
+              </article>
+              <div class="road-connector"></div>
+              <div class="road-pin"></div>
+            </div>
+            <div class="road-item" aria-hidden="true">
+              <article class="road-card">
+                <span>05</span>
+                <h3>Adaptive depth</h3>
+                <p>Research loops expand automatically when gaps remain.</p>
+              </article>
+              <div class="road-connector"></div>
+              <div class="road-pin"></div>
+            </div>
+            <div class="road-item road-item-low" aria-hidden="true">
+              <article class="road-card">
+                <span>06</span>
+                <h3>Resilient exports</h3>
+                <p>Resumable Notion writes with file fallback on partial failure.</p>
+              </article>
+              <div class="road-connector"></div>
+              <div class="road-pin"></div>
+            </div>
+          </div>
+          <div class="road-surface" aria-hidden="true">
+            <div class="road-line"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section contributing-section" id="contributing">
+        <div>
+          <p class="eyebrow">Contributing</p>
+          <h2>Help shape the research agent you want to use.</h2>
+          <p>
+            Try Resnyn, open issues, suggest research workflows, add exporters or tools,
+            and improve the docs.
+          </p>
+        </div>
+        <a
+          class="button button-primary"
+          href="https://github.com/S-3-ai/resnyn"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Star on GitHub
+        </a>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div>
+        <strong>Resnyn</strong>
+        <span>Search, reason, synthesize.</span>
+      </div>
+      <nav aria-label="Footer navigation">
+        <a href="https://github.com/S-3-ai/resnyn" target="_blank" rel="noreferrer">GitHub</a>
+        <a href="#get-started">Setup Guide</a>
+        <a href="https://github.com/S-3-ai/resnyn/blob/main/LICENSE" target="_blank" rel="noreferrer">License</a>
+      </nav>
+    </footer>
+
+    <script src="./script.js"></script>
+  </body>
+</html>

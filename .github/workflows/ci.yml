@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  test:
+    name: pytest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install package and dev dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Run tests
+        env:
+          # Provide stub values so config.py can import without crashing.
+          # Tests mock all external calls — no real API keys needed.
+          MODEL_PROVIDER: azure
+          AZURE_OPENAI_ENDPOINT: https://stub.openai.azure.com/
+          AZURE_OPENAI_API_KEY: stub
+          AZURE_API_VERSION: 2025-01-01-preview
+          AZURE_NANO_DEPLOYMENT: gpt-4.1-nano
+          AZURE_SMART_DEPLOYMENT: gpt-4.1-mini
+          AZURE_VISION_DEPLOYMENT: gpt-4-vision
+          TAVILY_API_KEY: stub
+          FIRECRAWL_API_KEY: stub
+        run: pytest tests/ -q
+
+  lint:
+    name: ruff
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install ruff
+        run: pip install "ruff>=0.4"
+
+      - name: Run ruff
+        run: ruff check .
+
+  install-check:
+    name: pip install -e .
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install package
+        run: pip install -e .
+
+      - name: Verify package import
+        run: python -c "import server; assert server.mcp"
