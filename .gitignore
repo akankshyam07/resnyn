@@ -6,6 +6,8 @@
 # Local assistant/workspace files
 CLAUDE.md
 .claude/
+.agents/
+skills-lock.json
 
 # Generated output and local memory
 outputs/
