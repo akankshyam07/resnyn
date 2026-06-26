@@ -1,9 +1,9 @@
 """ChromaDB wrapper — save and semantically search past research outputs."""
 
-import hashlib
 import json
 import logging
 import os
+import uuid
 from datetime import datetime, timezone
 
 import chromadb
@@ -36,7 +36,7 @@ class ResearchMemory:
     def save(self, output: ResearchOutput, topic: str) -> None:
         """Embed and persist a ResearchOutput so future runs can recall it."""
         timestamp = datetime.now(timezone.utc).isoformat()
-        doc_id = hashlib.md5(f"{topic}{timestamp}".encode()).hexdigest()
+        doc_id = uuid.uuid4().hex
 
         # ChromaDB embeds this text for semantic similarity search
         searchable_text = self._build_searchable_text(topic, output)
@@ -119,6 +119,7 @@ class ResearchMemory:
 
     def list_recent(self, n: int = 20) -> list[dict]:
         """Return up to n most recent research topics, newest first."""
+        n = min(max(n, 1), 200)
         try:
             if self._collection.count() == 0:
                 return []

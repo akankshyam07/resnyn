@@ -11,7 +11,6 @@ def test_research_plan_fields():
         "doc_type": "research",
         "video_needed": False,
         "video_queries": [],
-        "model_knowledge_topics": [],
         "focus_areas": [],
     }
     assert plan["doc_type"] == "research"
@@ -39,6 +38,7 @@ def test_raw_bundle_fields():
         "loops_run": 1,
         "inferred_doc_type": "research",
         "warnings": [],
+        "unresolved_gaps": [],
     }
     assert bundle["loops_run"] == 1
     assert bundle["warnings"] == []
@@ -119,6 +119,26 @@ def test_validate_output_accepts_valid_citations():
     assert result["citations"][0]["claim"] == "Fact A"
 
 
+def test_validate_output_strips_secret_url_parts_from_sources_and_citations():
+    from agent.synthesizer import _validate_output
+
+    data = _minimal_data(
+        sources=["https://user:pass@example.com/a?token=secret#frag"],
+        citations=[
+            {
+                "claim": "Fact A",
+                "source_url": "https://example.com/a?token=secret#frag",
+                "source_title": "Page A",
+            },
+        ],
+    )
+
+    result = _validate_output(data)
+
+    assert result["sources"] == ["https://example.com/a"]
+    assert result["citations"][0]["source_url"] == "https://example.com/a"
+
+
 def test_validate_output_drops_citation_with_unknown_url():
     """A citation whose source_url is not in sources must be silently dropped."""
     from agent.synthesizer import _validate_output
@@ -164,3 +184,75 @@ def test_validate_output_coerces_null_citations_to_empty_list():
     data = _minimal_data(citations=None)
     result = _validate_output(data)
     assert result["citations"] == []
+
+
+def test_build_user_prompt_excludes_legacy_model_knowledge():
+    from agent.synthesizer import _build_user_prompt
+
+    prompt = _build_user_prompt({
+        "web_results": [],
+        "deep_reads": [],
+        "model_knowledge": "unsourced legacy claim",
+        "video_summaries": [],
+        "sources": [],
+        "loops_run": 1,
+        "inferred_doc_type": "research",
+        "warnings": [],
+        "unresolved_gaps": ["missing source-backed benchmark"],
+    })
+
+    assert "unsourced legacy claim" not in prompt
+    assert "missing source-backed benchmark" in prompt
+
+
+def test_synthesize_keeps_model_knowledge_empty_and_merges_unresolved_gaps():
+    from unittest.mock import MagicMock, patch
+
+    from agent.synthesizer import synthesize
+
+    raw_response = """
+    {
+      "summary": "summary",
+      "problem_statement": "problem",
+      "target_users": [],
+      "existing_solutions": [],
+      "technical_approach": "source-backed approach",
+      "key_components": [],
+      "external_dependencies": [],
+      "open_questions": ["existing open question"],
+      "model_knowledge": "hallucinated background",
+      "visual_insights": [],
+      "diagram_needed": false,
+      "diagram_type": null,
+      "diagram_path": null,
+      "sources": ["https://example.com/a"],
+      "citations": []
+    }
+    """
+    mock_smart = MagicMock()
+    mock_smart.synthesize.return_value = raw_response
+
+    bundle = {
+        "web_results": [],
+        "deep_reads": [],
+        "model_knowledge": "",
+        "video_summaries": [],
+        "sources": ["https://example.com/a"],
+        "loops_run": 1,
+        "inferred_doc_type": "research",
+        "warnings": [],
+        "unresolved_gaps": ["missing source-backed benchmark"],
+    }
+
+    with (
+        patch("agent.synthesizer.config.get_smart_provider", return_value=mock_smart),
+        patch("memory.store.ResearchMemory") as mock_memory,
+    ):
+        output = synthesize(bundle, "topic")
+
+    assert output["model_knowledge"] == ""
+    assert output["open_questions"] == [
+        "existing open question",
+        "missing source-backed benchmark",
+    ]
+    mock_memory.return_value.save.assert_called_once()

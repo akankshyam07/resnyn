@@ -1,6 +1,9 @@
 """Azure OpenAI provider — wraps openai.AzureOpenAI for any deployment."""
 
+from __future__ import annotations
+
 import logging
+from typing import TYPE_CHECKING
 
 import openai as _openai
 from openai import AzureOpenAI
@@ -8,6 +11,9 @@ from openai import AzureOpenAI
 import config
 from providers.base import ModelProvider
 from providers.errors import ErrorCategory, ProviderError
+
+if TYPE_CHECKING:
+    from agent.schemas import RunUsage
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +59,14 @@ class AzureProvider(ModelProvider):
             api_version=config.AZURE_API_VERSION,
         )
 
-    def synthesize(self, system: str, user: str) -> str:
+    def synthesize(
+        self,
+        system: str,
+        user: str,
+        *,
+        usage: RunUsage | None = None,
+        role: str = "writing",
+    ) -> str:
         """Call the deployment with system + user messages, return response text."""
         logger.debug("AzureProvider.synthesize deployment=%s", self.deployment)
         from providers._retry import call_with_retry
@@ -67,6 +80,13 @@ class AzureProvider(ModelProvider):
                         {"role": "user", "content": user},
                     ],
                 )
+                if usage is not None and response.usage:
+                    usage.add(
+                        role,
+                        response.usage.prompt_tokens,
+                        response.usage.completion_tokens,
+                        model=self.deployment,
+                    )
                 return response.choices[0].message.content or ""
             except ProviderError:
                 raise
@@ -82,6 +102,8 @@ class AzureProvider(ModelProvider):
         user: str,
         image_b64: str,
         mime_type: str = "image/jpeg",
+        *,
+        usage: RunUsage | None = None,
     ) -> str:
         """Call the deployment with a text + image message, return response text."""
         logger.debug("AzureProvider.synthesize_vision deployment=%s", self.deployment)
@@ -102,6 +124,13 @@ class AzureProvider(ModelProvider):
                         ]},
                     ],
                 )
+                if usage is not None and response.usage:
+                    usage.add(
+                        "vision",
+                        response.usage.prompt_tokens,
+                        response.usage.completion_tokens,
+                        model=self.deployment,
+                    )
                 return response.choices[0].message.content or ""
             except ProviderError:
                 raise

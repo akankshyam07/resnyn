@@ -4,12 +4,13 @@ import asyncio
 import ipaddress
 import logging
 import socket
-from urllib.parse import urlparse, urlunparse
+from urllib.parse import urlparse
 
 from firecrawl import FirecrawlApp
 
 import config
 from agent.schemas import DeepReadResult
+from tools.url_safety import safe_source_url
 
 logger = logging.getLogger(__name__)
 
@@ -25,8 +26,7 @@ _METADATA_HOSTS = {
 
 def _redact_url_for_log(url: str) -> str:
     """Remove query params and fragments before a URL reaches logs."""
-    parsed = urlparse(url)
-    return urlunparse((parsed.scheme, parsed.netloc, parsed.path, "", "", ""))
+    return safe_source_url(url)
 
 
 def _resolve_hostname(hostname: str) -> list[str]:
@@ -95,7 +95,7 @@ def _response_metadata(response: object) -> object:
     return {}
 
 
-def _validate_final_url_if_available(response: object) -> None:
+def _validated_final_url_if_available(response: object) -> str:
     meta = _response_metadata(response)
     final_url = _metadata_value(
         meta,
@@ -107,6 +107,8 @@ def _validate_final_url_if_available(response: object) -> None:
     )
     if final_url:
         _validate_public_http_url(final_url)
+        return safe_source_url(final_url)
+    return ""
 
 
 async def read(url: str) -> DeepReadResult:
@@ -125,7 +127,7 @@ async def read(url: str) -> DeepReadResult:
         )
         # Firecrawl owns redirect handling. Validate a final URL when the SDK exposes one;
         # otherwise redirect safety depends on Firecrawl's own SSRF protections.
-        _validate_final_url_if_available(response)
+        source_url = _validated_final_url_if_available(response) or safe_source_url(url)
         # firecrawl-py v2 returns a ScrapeResponse with Pydantic metadata object
         if hasattr(response, "markdown"):
             markdown = response.markdown or ""
@@ -146,7 +148,7 @@ async def read(url: str) -> DeepReadResult:
             description = response.get("metadata", {}).get("description", "")
 
         result: DeepReadResult = {
-            "url": url,
+            "url": source_url,
             "markdown": markdown,
             "title": title,
             "description": description,

@@ -17,7 +17,7 @@ Rules:
 - Be specific and technical. Never write vague queries like "overview of X" or "what is X".
 - Queries must target concrete things: specific APIs, failure modes, pricing details, \
   architecture patterns, known bugs, CVEs, benchmark numbers, migration steps.
-- model_knowledge_topics should be deep expert questions, not surface-level summaries.
+- Plan only external evidence collection. Do not ask for model-only knowledge dumps.
 - Infer doc_type from the prompt if not stated. Options: research | prd | architecture | \
   security | frontend_spec | feature_ticket.
 - Set video_needed=true only if the topic is highly visual or tutorial-heavy.
@@ -29,7 +29,6 @@ Output schema (all fields required):
   "doc_type": "research",
   "video_needed": false,
   "video_queries": [],
-  "model_knowledge_topics": ["topic1", "topic2"],
   "focus_areas": ["area1", "area2"]
 }
 """
@@ -69,8 +68,7 @@ _VALID_DOC_TYPES = {
 
 def _validate_plan(data: dict) -> ResearchPlan:
     """Ensure all required keys are present; coerce or default bad values rather than crashing."""
-    required = {"initial_queries", "doc_type", "video_needed", "video_queries",
-                "model_knowledge_topics", "focus_areas"}
+    required = {"initial_queries", "doc_type", "video_needed", "video_queries", "focus_areas"}
     missing = required - data.keys()
     if missing:
         raise ValueError(f"ResearchPlan missing keys: {missing}")
@@ -93,7 +91,7 @@ def _validate_plan(data: dict) -> ResearchPlan:
     data["video_needed"] = bool(data["video_needed"])
 
     # list-of-string fields: coerce non-lists to [] and stringify items
-    for field in ("video_queries", "model_knowledge_topics", "focus_areas"):
+    for field in ("video_queries", "focus_areas"):
         if not isinstance(data[field], list):
             logger.warning("planner: %r is not a list, resetting to []", field)
             data[field] = []
@@ -127,7 +125,10 @@ def create_plan(
 
     logger.info("planner.create_plan prompt=%r", prompt[:80])
 
-    raw = nano.synthesize(_SYSTEM_PROMPT, user_msg)
+    from agent.executor import _run_usage
+    u = _run_usage.get()
+
+    raw = nano.synthesize(_SYSTEM_PROMPT, user_msg, usage=u, role="planning")
     retry_msg = (
         "Return ONLY a valid JSON object. No prose, no markdown. "
         "Start with '{' and end with '}'.\n\n" + user_msg
@@ -137,7 +138,7 @@ def create_plan(
         plan = _validate_plan(
             parse_json_with_retry(
                 raw,
-                retry_fn=lambda: nano.synthesize(_SYSTEM_PROMPT, retry_msg),
+                retry_fn=lambda: nano.synthesize(_SYSTEM_PROMPT, retry_msg, usage=u, role="planning"),
                 context="planner",
             )
         )

@@ -31,7 +31,7 @@ async def test_section_failure_collected_as_warning(tmp_path):
     """A failed section must appear in warnings, not silently become only placeholder text."""
     call_count = 0
 
-    def _synthesize(instruction, context):
+    def _synthesize(instruction, context, **kwargs):
         nonlocal call_count
         call_count += 1
         if call_count == 1:

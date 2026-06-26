@@ -13,6 +13,15 @@ def test_validate_public_http_url_accepts_public_hostname_with_mocked_dns():
         _validate_public_http_url("https://example.com/path?token=secret")
 
 
+def test_redact_url_for_log_strips_userinfo_query_and_fragment():
+    from tools.deep_read import _redact_url_for_log
+
+    assert (
+        _redact_url_for_log("https://user:pass@example.com:8443/path?token=secret#frag")
+        == "https://example.com:8443/path"
+    )
+
+
 @pytest.mark.parametrize(
     "url",
     [
@@ -92,7 +101,7 @@ async def test_read_uses_mocked_firecrawl_for_safe_url():
         result = await read("https://example.com/start?api_key=secret#frag")
 
     assert result == {
-        "url": "https://example.com/start?api_key=secret#frag",
+        "url": "https://example.com/final",
         "markdown": "# Page",
         "title": "Title",
         "description": "Description",
@@ -126,3 +135,25 @@ async def test_read_rejects_unsafe_final_url_from_firecrawl_metadata():
         mock_config.FIRECRAWL_API_KEY = "stub"
         with pytest.raises(ValueError):
             await read("https://example.com/start")
+
+
+@pytest.mark.asyncio
+async def test_read_strips_secret_query_when_final_url_unavailable():
+    from tools.deep_read import read
+
+    response = SimpleNamespace(
+        markdown="# Page",
+        metadata=SimpleNamespace(title="Title", description="Description"),
+    )
+    mock_app = MagicMock()
+    mock_app.scrape_url.return_value = response
+
+    with (
+        patch("tools.deep_read.config") as mock_config,
+        patch("tools.deep_read._resolve_hostname", return_value=["93.184.216.34"]),
+        patch("tools.deep_read.FirecrawlApp", return_value=mock_app),
+    ):
+        mock_config.FIRECRAWL_API_KEY = "stub"
+        result = await read("https://user:pass@example.com/start?api_key=secret#frag")
+
+    assert result["url"] == "https://example.com/start"

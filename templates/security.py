@@ -1,102 +1,151 @@
-"""Security template — Security & Access Document for security reviewers and threat modelling."""
+"""Security template - conventional security review and threat model."""
 
 SECTIONS = [
     {
-        "name": "Threat Model",
-        "fields": ["summary", "technical_approach", "key_components"],
+        "name": "Document Metadata",
+        "fields": ["summary"],
         "instruction": (
-            "You are a security architect performing threat modelling. "
-            "Write a Threat Model section using the STRIDE framework "
-            "(Spoofing, Tampering, Repudiation, Information Disclosure, DoS, Elevation of Privilege). "
-            "For each threat category: list the specific threats relevant to this system. "
-            "Be concrete — name the asset being threatened and the attack vector. "
-            "Do not include a section heading — just the content."
+            "Write a metadata block for a security review. Include Owner, Status, Last Updated, "
+            "and Related Docs. Use placeholders for missing values. Do not include a section heading."
         ),
     },
     {
-        "name": "Attack Surface",
-        "fields": ["external_dependencies", "key_components", "technical_approach"],
+        "name": "Overview",
+        "fields": ["summary", "technical_approach"],
         "instruction": (
-            "You are a security architect. Write an Attack Surface section. "
-            "List every external interface, integration, and trust boundary. "
-            "For each: name the interface, what data crosses it, and what the exposure is "
-            "(internet-facing, internal-only, third-party dependency). "
-            "Format: a table or bulleted list grouped by exposure level. "
-            "Do not include a section heading — just the content."
+            "Summarize the feature or system and why it needs security review. Keep the language direct "
+            "and practical for security and engineering reviewers. Do not include a section heading."
         ),
     },
     {
-        "name": "IAM & Access Control",
-        "fields": ["technical_approach", "key_components", "external_dependencies"],
+        "name": "Scope",
+        "fields": ["summary", "open_questions"],
         "instruction": (
-            "You are a security engineer. Write an IAM & Access Control section. "
-            "Cover: authentication mechanism, authorisation model (RBAC/ABAC/policy-based), "
-            "least-privilege principle application, cross-account access patterns, "
-            "service-to-service auth, and credential rotation. "
-            "Name specific IAM policies, roles, or permission sets where applicable. "
-            "Do not include a section heading — just the content."
+            "Define what is included and excluded from the review. Include explicit exclusions and "
+            "assumptions. Do not include a section heading."
+        ),
+    },
+    {
+        "name": "Assets",
+        "fields": ["technical_approach", "external_dependencies", "key_components"],
+        "instruction": (
+            "List sensitive assets such as user data, credentials, tokens, secrets, models, prompts, "
+            "logs, files, and infrastructure. Classify criticality where possible. Do not include a heading."
+        ),
+    },
+    {
+        "name": "Actors",
+        "fields": ["target_users", "external_dependencies"],
+        "instruction": (
+            "Identify users, admins, services, third parties, attackers, and internal operators. "
+            "State each actor's expected access or capability. Do not include a section heading."
+        ),
+    },
+    {
+        "name": "Trust Boundaries",
+        "fields": ["technical_approach", "external_dependencies", "key_components"],
+        "instruction": (
+            "Describe where data or control crosses between users, services, accounts, networks, "
+            "third parties, or privilege levels. Do not assume internal systems are trusted. "
+            "Do not include a section heading."
         ),
     },
     {
         "name": "Data Classification",
         "fields": ["technical_approach", "external_dependencies"],
         "instruction": (
-            "You are a security engineer. Write a Data Classification section. "
-            "Identify all data categories the system handles. "
-            "For each: classify sensitivity (public/internal/confidential/restricted), "
-            "state where it is stored, how long it is retained, and who can access it. "
-            "Format: a table with columns: Data Type | Classification | Storage | Retention | Access. "
-            "Do not include a section heading — just the content."
+            "Classify data by sensitivity and explain storage, transmission, retention, and access. "
+            "Use a table if clear. Do not include a section heading."
         ),
     },
     {
-        "name": "Encryption & Key Management",
+        "name": "Authentication",
         "fields": ["technical_approach", "external_dependencies"],
         "instruction": (
-            "You are a security engineer. Write an Encryption & Key Management section. "
-            "Cover: encryption at rest (algorithm, key management service used), "
-            "encryption in transit (TLS version, certificate management), "
-            "key rotation policy, and secrets management approach. "
-            "Be specific: name the KMS service, key type, and rotation interval. "
-            "Do not include a section heading — just the content."
+            "Describe identity verification, sessions, tokens, API keys, SSO, and service identities. "
+            "Call out missing or assumed auth details. Do not include a section heading."
         ),
     },
     {
-        "name": "Audit & Monitoring",
+        "name": "Authorization",
         "fields": ["technical_approach", "key_components"],
         "instruction": (
-            "You are a security engineer. Write an Audit & Monitoring section. "
-            "Cover: what events are logged (authentication, data access, config changes), "
-            "where logs are stored and for how long, "
-            "what alerts exist and who receives them, "
-            "and what the incident response process is. "
-            "Name specific monitoring services and log destinations. "
-            "Do not include a section heading — just the content."
+            "Describe permissions, roles, access control, least privilege, and enforcement points. "
+            "Include privilege escalation risks. Do not include a section heading."
         ),
     },
     {
-        "name": "Known Vulnerabilities & CVEs",
-        "fields": ["model_knowledge", "existing_solutions", "external_dependencies"],
+        "name": "Secrets Management",
+        "fields": ["technical_approach", "external_dependencies"],
         "instruction": (
-            "You are a security researcher. Write a Known Vulnerabilities & CVEs section. "
-            "List known vulnerabilities in the components, dependencies, and services used. "
-            "For each: CVE ID (if known), affected version range, severity (CVSS score if known), "
-            "and remediation status. "
-            "If no specific CVEs are known, list the vulnerability classes that apply to this stack. "
-            "Format: table or numbered list. "
-            "Do not include a section heading — just the content."
+            "Explain how secrets are stored, accessed, rotated, logged, and protected. Include risks "
+            "around environment variables, local files, CI, and third-party services. Do not include a heading."
         ),
     },
     {
-        "name": "Remediation Checklist",
+        "name": "Threat Model",
+        "fields": ["summary", "technical_approach", "key_components"],
+        "instruction": (
+            "Use STRIDE: Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, "
+            "and Elevation of privilege. For each category, list concrete threats and affected assets. "
+            "For AI or agent systems, include prompt injection, tool abuse, data exfiltration, identity "
+            "chaining, and excessive permissions. Do not include a section heading."
+        ),
+    },
+    {
+        "name": "Security Controls",
+        "fields": ["technical_approach", "external_dependencies"],
+        "instruction": (
+            "List preventive, detective, and corrective controls. Map each control to the risk or threat "
+            "it reduces. Do not include a section heading."
+        ),
+    },
+    {
+        "name": "Logging and Auditability",
+        "fields": ["technical_approach", "key_components"],
+        "instruction": (
+            "Define security logs, audit events, retention, alerting, and sensitive-data redaction. "
+            "State what must not be logged. Do not include a section heading."
+        ),
+    },
+    {
+        "name": "Abuse Cases",
+        "fields": ["technical_approach", "open_questions"],
+        "instruction": (
+            "Describe how the system could be misused by legitimate users, attackers, compromised services, "
+            "or automated agents. Include expected mitigations. Do not include a section heading."
+        ),
+    },
+    {
+        "name": "Third-Party and Supply Chain Risk",
+        "fields": ["external_dependencies", "existing_solutions"],
+        "instruction": (
+            "Mention vendors, packages, APIs, MCP servers, cloud services, dependency risks, and update "
+            "or pinning concerns. Do not include a section heading."
+        ),
+    },
+    {
+        "name": "Residual Risk",
         "fields": ["open_questions", "technical_approach"],
         "instruction": (
-            "You are a security engineer. Write a Remediation Checklist section. "
-            "Provide a prioritised list of security actions that must be completed before production. "
-            "For each item: state the action, its priority (Critical/High/Medium/Low), "
-            "and the owner role responsible. "
-            "Format: a checklist (- [ ] item). "
-            "Do not include a section heading — just the content."
+            "Explain what risk remains after controls. Separate accepted risk, unresolved risk, and risk "
+            "requiring leadership or security approval. Do not include a section heading."
+        ),
+    },
+    {
+        "name": "Security Test Plan",
+        "fields": ["technical_approach", "open_questions"],
+        "instruction": (
+            "Include tests for authentication, permissions, injection, SSRF, secrets leakage, logging, "
+            "dependency risk, and abuse paths. Make each test actionable. Do not include a section heading."
+        ),
+    },
+    {
+        "name": "Open Security Questions",
+        "fields": ["open_questions"],
+        "instruction": (
+            "List unresolved security decisions. For each, state the risk it affects and who should resolve it. "
+            "Do not include a section heading."
         ),
     },
 ]

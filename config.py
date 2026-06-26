@@ -55,12 +55,28 @@ DEFAULT_OUTPUT_DESTINATION: str = _optional("DEFAULT_OUTPUT_DESTINATION", "file"
 MODEL_PROVIDER: str = _optional("MODEL_PROVIDER", "azure")
 VISION_PROVIDER: str = _optional("VISION_PROVIDER", "azure")
 
-# ── Open-source providers (optional — only needed when MODEL_PROVIDER != "azure") ──
-OPENAI_API_KEY: str = _optional("OPENAI_API_KEY")
-OPENAI_NANO_MODEL: str = _optional("OPENAI_NANO_MODEL", "gpt-4.1-nano")
-OPENAI_SMART_MODEL: str = _optional("OPENAI_SMART_MODEL", "gpt-4.1-mini")
-ANTHROPIC_API_KEY: str = _optional("ANTHROPIC_API_KEY")
-ANTHROPIC_MODEL: str = _optional("ANTHROPIC_MODEL", "claude-haiku-4-5-20251001")
+# ── Custom OpenAI-compatible provider (only needed when MODEL_PROVIDER=custom) ──
+# Works with any endpoint speaking the OpenAI chat API: OpenAI, OpenRouter, Together,
+# Groq, DeepSeek, or local servers (Ollama, vLLM, LM Studio). See guides/PROVIDERS.md.
+CUSTOM_BASE_URL: str = _optional("CUSTOM_BASE_URL")
+CUSTOM_API_KEY: str = _optional("CUSTOM_API_KEY")
+CUSTOM_PLANNING_MODEL: str = _optional("CUSTOM_PLANNING_MODEL")  # cheap/fast role
+CUSTOM_WRITING_MODEL: str = _optional("CUSTOM_WRITING_MODEL")    # quality/synthesis role
+CUSTOM_VISION_MODEL: str = _optional("CUSTOM_VISION_MODEL")      # optional; for video frames
+
+
+# Bundled providers. To add another, create providers/<name>.py implementing
+# ModelProvider and register it in the factories below — see guides/PROVIDERS.md.
+_SUPPORTED_PROVIDERS = ("azure", "custom")
+
+
+def _unknown_provider(var: str, value: str) -> ValueError:
+    """Build a clear error pointing the user at the provider guide."""
+    return ValueError(
+        f"{var}={value!r} is not bundled. Supported values: "
+        f"{', '.join(_SUPPORTED_PROVIDERS)}. To add your own provider, create "
+        f"providers/{value}.py and register it in config.py — see guides/PROVIDERS.md."
+    )
 
 
 def _require_azure() -> None:
@@ -75,6 +91,15 @@ def _require_azure() -> None:
         )
 
 
+def _require_custom() -> None:
+    """Raise clearly if the custom OpenAI-compatible endpoint is not configured."""
+    if not CUSTOM_BASE_URL:
+        raise ValueError(
+            "Custom provider requires CUSTOM_BASE_URL to be set "
+            "(the OpenAI-compatible endpoint) — see guides/PROVIDERS.md."
+        )
+
+
 def get_nano_provider() -> "ModelProvider":  # type: ignore[name-defined]  # noqa: F821
     """Return the cheap/fast provider for planning and gap detection."""
     if MODEL_PROVIDER == "azure":
@@ -83,17 +108,13 @@ def get_nano_provider() -> "ModelProvider":  # type: ignore[name-defined]  # noq
             raise ValueError("AZURE_NANO_DEPLOYMENT is not set")
         from providers.azure import AzureProvider
         return AzureProvider(deployment=AZURE_NANO_DEPLOYMENT)
-    if MODEL_PROVIDER == "openai":
-        if not OPENAI_API_KEY:
-            raise ValueError("OPENAI_API_KEY is not set")
-        from providers.openai import OpenAIProvider
-        return OpenAIProvider(model=OPENAI_NANO_MODEL)
-    if MODEL_PROVIDER == "anthropic":
-        if not ANTHROPIC_API_KEY:
-            raise ValueError("ANTHROPIC_API_KEY is not set")
-        from providers.anthropic import AnthropicProvider
-        return AnthropicProvider(model=ANTHROPIC_MODEL)
-    raise ValueError(f"Unknown MODEL_PROVIDER: {MODEL_PROVIDER!r}")
+    if MODEL_PROVIDER == "custom":
+        _require_custom()
+        if not CUSTOM_PLANNING_MODEL:
+            raise ValueError("CUSTOM_PLANNING_MODEL is not set")
+        from providers.custom import CustomProvider
+        return CustomProvider(model=CUSTOM_PLANNING_MODEL)
+    raise _unknown_provider("MODEL_PROVIDER", MODEL_PROVIDER)
 
 
 def get_smart_provider() -> "ModelProvider":  # type: ignore[name-defined]  # noqa: F821
@@ -104,26 +125,33 @@ def get_smart_provider() -> "ModelProvider":  # type: ignore[name-defined]  # no
             raise ValueError("AZURE_SMART_DEPLOYMENT is not set")
         from providers.azure import AzureProvider
         return AzureProvider(deployment=AZURE_SMART_DEPLOYMENT)
-    if MODEL_PROVIDER == "openai":
-        if not OPENAI_API_KEY:
-            raise ValueError("OPENAI_API_KEY is not set")
-        from providers.openai import OpenAIProvider
-        return OpenAIProvider(model=OPENAI_SMART_MODEL)
-    if MODEL_PROVIDER == "anthropic":
-        if not ANTHROPIC_API_KEY:
-            raise ValueError("ANTHROPIC_API_KEY is not set")
-        from providers.anthropic import AnthropicProvider
-        return AnthropicProvider(model=ANTHROPIC_MODEL)
-    raise ValueError(f"Unknown MODEL_PROVIDER: {MODEL_PROVIDER!r}")
+    if MODEL_PROVIDER == "custom":
+        _require_custom()
+        if not CUSTOM_WRITING_MODEL:
+            raise ValueError("CUSTOM_WRITING_MODEL is not set")
+        from providers.custom import CustomProvider
+        return CustomProvider(model=CUSTOM_WRITING_MODEL)
+    raise _unknown_provider("MODEL_PROVIDER", MODEL_PROVIDER)
 
 
 def get_vision_provider() -> "ModelProvider":  # type: ignore[name-defined]  # noqa: F821
     """Return the vision provider for video frame annotation."""
-    deployment = AZURE_VISION_DEPLOYMENT or AZURE_SMART_DEPLOYMENT
     if VISION_PROVIDER == "azure":
         _require_azure()
+        deployment = AZURE_VISION_DEPLOYMENT or AZURE_SMART_DEPLOYMENT
         if not deployment:
-            raise ValueError("AZURE_VISION_DEPLOYMENT (or AZURE_SMART_DEPLOYMENT as fallback) is not set")
+            raise ValueError(
+                "AZURE_VISION_DEPLOYMENT (or AZURE_SMART_DEPLOYMENT as fallback) is not set"
+            )
         from providers.azure import AzureProvider
         return AzureProvider(deployment=deployment)
-    raise ValueError(f"Unknown VISION_PROVIDER: {VISION_PROVIDER!r}")
+    if VISION_PROVIDER == "custom":
+        _require_custom()
+        model = CUSTOM_VISION_MODEL or CUSTOM_WRITING_MODEL
+        if not model:
+            raise ValueError(
+                "CUSTOM_VISION_MODEL (or CUSTOM_WRITING_MODEL as fallback) is not set"
+            )
+        from providers.custom import CustomProvider
+        return CustomProvider(model=model)
+    raise _unknown_provider("VISION_PROVIDER", VISION_PROVIDER)

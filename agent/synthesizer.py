@@ -4,8 +4,9 @@ import logging
 
 import config
 from agent.json_utils import ParseError, parse_json_with_retry
-from agent.sanitize import UNTRUSTED_PREAMBLE, wrap_untrusted
+from agent.sanitize import UNTRUSTED_PREAMBLE, sanitize_title, wrap_untrusted
 from agent.schemas import RawBundle, ResearchOutput
+from tools.url_safety import safe_source_url
 
 logger = logging.getLogger(__name__)
 
@@ -15,10 +16,16 @@ material into a precise, structured research output.
 
 Rules:
 - Be specific and concrete. No vague statements.
+- Use collected external evidence as the factual basis. Do not introduce factual claims from
+  model-only background knowledge.
 - technical_approach must describe HOW to build/implement this, not just what it is.
 - key_components must name actual system pieces (services, modules, APIs) — not abstract concepts.
 - external_dependencies must list actual libraries, APIs, or services with version hints where known.
-- open_questions must be genuinely unresolved — things the research didn't settle.
+- open_questions must include genuinely unresolved items, especially evidence gaps that the
+  collected sources did not settle.
+- If you need to explain implications or assumptions that are not directly source-backed,
+  label them clearly as assumptions or reasoned interpretation inside open_questions or the
+  relevant prose; do not present them as sourced facts.
 - Set diagram_needed=true if the content has clear components and relationships worth visualising.
 - diagram_type must be one of: "architecture" | "flow" | "component_tree" | "concept_map" | "sequence"
 - citations: for each significant factual claim in your output, include one citation entry. \
@@ -44,7 +51,7 @@ Output schema (all fields required):
   "key_components": ["component1", "component2"],
   "external_dependencies": ["dep1", "dep2"],
   "open_questions": ["question1", "question2"],
-  "model_knowledge": "what the model knew directly without web search",
+  "model_knowledge": "",
   "visual_insights": [],
   "diagram_needed": true,
   "diagram_type": "architecture",
@@ -63,19 +70,13 @@ def _build_user_prompt(bundle: RawBundle) -> str:
     # reaches any third-party text.
     parts: list[str] = [UNTRUSTED_PREAMBLE]
 
-    if bundle.get("model_knowledge"):
-        parts.append(
-            "=== Model Knowledge (direct expert knowledge, no search) ===\n"
-            + bundle["model_knowledge"][:6000]
-        )
-
     # Web results, deep reads, and video transcripts are all attacker-controllable —
     # wrap each in <untrusted_source> tags so the model treats them as data only.
     web_results = bundle.get("web_results", [])
     if web_results:
         top = sorted(web_results, key=lambda r: r.get("score", 0), reverse=True)[:15]
         snippets = "\n".join(
-            f"[{r['score']:.2f}] {r['title']}\n"
+            f"[{r['score']:.2f}] {sanitize_title(r['title'])}\n"
             + wrap_untrusted(r["content"][:400], source=r.get("url", ""))
             for r in top
         )
@@ -84,7 +85,7 @@ def _build_user_prompt(bundle: RawBundle) -> str:
     deep_reads = bundle.get("deep_reads", [])
     if deep_reads:
         reads = "\n\n".join(
-            f"--- {d['title']} ({d['url']}) ---\n"
+            f"--- {sanitize_title(d['title'])} ---\n"
             + wrap_untrusted(d["markdown"][:1500], source=d.get("url", ""))
             for d in deep_reads[:6]
         )
@@ -93,7 +94,7 @@ def _build_user_prompt(bundle: RawBundle) -> str:
     video_summaries = bundle.get("video_summaries", [])
     if video_summaries:
         vids = "\n\n".join(
-            f"Video: {v['title']} ({v['duration']})\n"
+            f"Video: {sanitize_title(v['title'])} ({v['duration']})\n"
             + wrap_untrusted(
                 f"TL;DR: {v['tldr']}\nTakeaways: {'; '.join(v.get('takeaways', []))}"
             )
@@ -108,15 +109,25 @@ def _build_user_prompt(bundle: RawBundle) -> str:
         title_map: dict[str, str] = {}
         for r in bundle.get("web_results", []):
             if r.get("url") and r.get("title"):
-                title_map[r["url"]] = r["title"]
+                title_map[r["url"]] = sanitize_title(r["title"])
         for d in bundle.get("deep_reads", []):
             if d.get("url") and d.get("title"):
-                title_map[d["url"]] = d["title"]
+                title_map[d["url"]] = sanitize_title(d["title"])
         source_lines = [
             f"{url} — {title_map[url]}" if url in title_map else url
             for url in sources
         ]
         parts.append("=== Sources ===\n" + "\n".join(source_lines))
+
+    unresolved_gaps = bundle.get("unresolved_gaps", [])
+    if unresolved_gaps:
+        gap_lines = "\n".join(f"- {gap}" for gap in unresolved_gaps)
+        parts.append(
+            "=== Unresolved Evidence Gaps ===\n"
+            "These gaps remained after follow-up search. Include them in open_questions; "
+            "do not fill them with unsourced facts.\n"
+            + gap_lines
+        )
 
     return "\n\n".join(parts)
 
@@ -184,7 +195,7 @@ def _validate_output(data: dict) -> ResearchOutput:
     data["existing_solutions"] = coerced
 
     # sources: must be a list of non-empty strings
-    data["sources"] = [str(s) for s in data["sources"] if s]
+    data["sources"] = [safe_source_url(str(s)) for s in data["sources"] if s]
 
     # citations: each item must have claim, source_url, source_title as strings.
     # Drop any citation whose source_url is not in the validated sources list — prevents
@@ -195,7 +206,7 @@ def _validate_output(data: dict) -> ResearchOutput:
         if not isinstance(item, dict):
             logger.warning("synthesizer: skipping malformed citation: %r", item)
             continue
-        url = str(item.get("source_url", "")).strip()
+        url = safe_source_url(str(item.get("source_url", "")).strip())
         claim = str(item.get("claim", "")).strip()
         title = str(item.get("source_title", "")).strip()
         if not claim or not url:
@@ -219,12 +230,15 @@ def synthesize(bundle: RawBundle, topic: str) -> ResearchOutput:
         bundle: Raw material from executor.run().
         topic:  Original research prompt — used as the memory key.
     """
+    from agent.executor import _run_usage
+    u = _run_usage.get()
+
     smart = config.get_smart_provider()
     user_msg = _build_user_prompt(bundle)
 
     logger.info("synthesizer.synthesize topic=%r", topic[:80])
 
-    raw = smart.synthesize(_SYSTEM_PROMPT, user_msg)
+    raw = smart.synthesize(_SYSTEM_PROMPT, user_msg, usage=u, role="writing")
     retry_msg = (
         "Return ONLY a valid JSON object. Start with '{' and end with '}'.\n\n" + user_msg
     )
@@ -233,7 +247,7 @@ def synthesize(bundle: RawBundle, topic: str) -> ResearchOutput:
         output = _validate_output(
             parse_json_with_retry(
                 raw,
-                retry_fn=lambda: smart.synthesize(_SYSTEM_PROMPT, retry_msg),
+                retry_fn=lambda: smart.synthesize(_SYSTEM_PROMPT, retry_msg, usage=u, role="writing"),
                 context="synthesizer",
             )
         )
@@ -247,10 +261,19 @@ def synthesize(bundle: RawBundle, topic: str) -> ResearchOutput:
     output["diagram_path"] = None
 
     # Ensure sources from the bundle are included even if model missed some
-    bundle_sources = bundle.get("sources", [])
-    output_sources = output.get("sources", [])
+    bundle_sources = [safe_source_url(s) for s in bundle.get("sources", [])]
+    output_sources = [safe_source_url(s) for s in output.get("sources", [])]
     merged = list(dict.fromkeys(output_sources + bundle_sources))
     output["sources"] = merged
+
+    # Evidence-first compatibility: keep the legacy model_knowledge field empty and
+    # carry unresolved search gaps into open_questions instead of model-filled facts.
+    output["model_knowledge"] = ""
+    unresolved_gaps = [str(g) for g in bundle.get("unresolved_gaps", []) if g]
+    if unresolved_gaps:
+        output["open_questions"] = list(dict.fromkeys(
+            output.get("open_questions", []) + unresolved_gaps
+        ))
 
     # Persist to memory so future runs can build on this research
     from memory.store import ResearchMemory

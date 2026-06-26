@@ -1,6 +1,18 @@
-"""OpenAI API provider — GPT-4.1-nano and GPT-4.1-mini via the openai SDK."""
+"""Generic OpenAI-compatible provider — bring your own endpoint.
+
+
+This single provider works with any service that speaks the OpenAI chat-completions
+API: OpenAI itself, OpenRouter, Together, Groq, DeepSeek, Fireworks, and local servers
+such as Ollama, vLLM, and LM Studio. Point CUSTOM_BASE_URL at the endpoint, set
+CUSTOM_API_KEY, and choose model names — no provider-specific code required.
+
+See guides/PROVIDERS.md for configuration and a list of tested endpoints.
+"""
+
+from __future__ import annotations
 
 import logging
+from typing import TYPE_CHECKING
 
 import openai as _openai
 
@@ -8,9 +20,16 @@ import config
 from providers.base import ModelProvider
 from providers.errors import ErrorCategory, ProviderError
 
+if TYPE_CHECKING:
+    from agent.schemas import RunUsage
+
 logger = logging.getLogger(__name__)
 
 _CONTEXT_KEYWORDS = ("context", "token", "length", "maximum")
+
+# Some local servers (e.g. Ollama) ignore the API key but the SDK still requires a
+# non-empty string, so fall back to a harmless placeholder when none is configured.
+_NO_KEY_PLACEHOLDER = "not-needed"
 
 
 def _normalize(exc: Exception, model: str) -> ProviderError:
@@ -32,24 +51,33 @@ def _normalize(exc: Exception, model: str) -> ProviderError:
         category = ErrorCategory.UNAVAILABLE
     else:
         category = ErrorCategory.UNKNOWN
-    return ProviderError(f"OpenAI({model}): {exc}", category, original=exc)
+    return ProviderError(f"Custom({model}): {exc}", category, original=exc)
 
 
-class OpenAIProvider(ModelProvider):
-    """ModelProvider backed by the OpenAI API (direct, not Azure).
+class CustomProvider(ModelProvider):
+    """ModelProvider backed by any OpenAI-compatible endpoint.
 
-    supports_vision=True reflects the model's capability. However, config.get_vision_provider()
-    currently only routes to AzureProvider — OpenAI cannot be selected as the vision provider
-    via VISION_PROVIDER env var yet. synthesize_vision() is implemented for future use.
+    Reads CUSTOM_BASE_URL and CUSTOM_API_KEY from config. The model name is supplied
+    per role by the config factory (planning vs writing vs vision).
     """
 
     supports_vision: bool = True
 
     def __init__(self, model: str) -> None:
         self.model = model
-        self._client = _openai.OpenAI(api_key=config.OPENAI_API_KEY)
+        self._client = _openai.OpenAI(
+            api_key=config.CUSTOM_API_KEY or _NO_KEY_PLACEHOLDER,
+            base_url=config.CUSTOM_BASE_URL,
+        )
 
-    def synthesize(self, system: str, user: str) -> str:
+    def synthesize(
+        self,
+        system: str,
+        user: str,
+        *,
+        usage: RunUsage | None = None,
+        role: str = "writing",
+    ) -> str:
         """Send a system + user message pair and return the model response."""
         from providers._retry import call_with_retry
 
@@ -62,11 +90,18 @@ class OpenAIProvider(ModelProvider):
                         {"role": "user", "content": user},
                     ],
                 )
+                if usage is not None and response.usage:
+                    usage.add(
+                        role,
+                        response.usage.prompt_tokens,
+                        response.usage.completion_tokens,
+                        model=self.model,
+                    )
                 return response.choices[0].message.content or ""
             except ProviderError:
                 raise
             except Exception as exc:
-                logger.error("OpenAIProvider.synthesize error (model=%s): %s", self.model, exc)
+                logger.error("CustomProvider.synthesize error (model=%s): %s", self.model, exc)
                 raise _normalize(exc, self.model) from exc
 
         return call_with_retry(_call, context=f"model={self.model}")
@@ -77,6 +112,8 @@ class OpenAIProvider(ModelProvider):
         user: str,
         image_b64: str,
         mime_type: str = "image/jpeg",
+        *,
+        usage: RunUsage | None = None,
     ) -> str:
         """Send a message with an inline image using the vision content-array format."""
         from providers._retry import call_with_retry
@@ -96,11 +133,20 @@ class OpenAIProvider(ModelProvider):
                         ]},
                     ],
                 )
+                if usage is not None and response.usage:
+                    usage.add(
+                        "vision",
+                        response.usage.prompt_tokens,
+                        response.usage.completion_tokens,
+                        model=self.model,
+                    )
                 return response.choices[0].message.content or ""
             except ProviderError:
                 raise
             except Exception as exc:
-                logger.error("OpenAIProvider.synthesize_vision error (model=%s): %s", self.model, exc)
+                logger.error(
+                    "CustomProvider.synthesize_vision error (model=%s): %s", self.model, exc
+                )
                 raise _normalize(exc, self.model) from exc
 
         return call_with_retry(_call, context=f"model={self.model}")

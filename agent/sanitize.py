@@ -45,6 +45,26 @@ def strip_injection_markers(text: str) -> str:
     return cleaned
 
 
+def sanitize_title(text: str) -> str:
+    """Strip injection tokens from short metadata strings like page titles.
+
+    Unlike strip_injection_markers, this preserves the surrounding text of a matched
+    line rather than redacting the whole line. That keeps useful title context while
+    removing common prompt-injection control tokens.
+    """
+    cleaned = text
+    # Strip token-level patterns safely across the whole title.
+    for pattern in _INJECTION_PATTERNS[1:]:
+        cleaned = pattern.sub("", cleaned)
+    # For role-prefixed lines, strip only the keyword prefix.
+    cleaned = re.sub(
+        r"(?im)^\s*(?:system|assistant|developer)\s*:\s*",
+        "",
+        cleaned,
+    )
+    return cleaned.strip()
+
+
 def wrap_untrusted(content: str, source: str = "") -> str:
     """Wrap third-party content in delimiters marking it as data, not instructions.
 

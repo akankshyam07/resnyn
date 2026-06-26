@@ -7,6 +7,7 @@ from tavily import TavilyClient
 
 import config
 from agent.schemas import SearchResult
+from tools.url_safety import safe_source_url
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +28,7 @@ async def search(query: str, max_results: int = 5) -> list[SearchResult]:
         results: list[SearchResult] = []
         for item in response.get("results", []):
             results.append({
-                "url": item.get("url", ""),
+                "url": safe_source_url(item.get("url", "")),
                 "title": item.get("title", ""),
                 "content": item.get("content", ""),
                 "score": item.get("score", 0.0),

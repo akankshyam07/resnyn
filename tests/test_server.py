@@ -1,8 +1,17 @@
 """Tests for server.py — up-front input validation."""
 
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+
+
+def _mock_ctx() -> MagicMock:
+    """Return a minimal async-compatible FastMCP Context mock."""
+    ctx = MagicMock()
+    ctx.info = AsyncMock()
+    ctx.report_progress = AsyncMock()
+    return ctx
+
 
 # ── research_and_write parameter validation ───────────────────────────────────
 
@@ -11,7 +20,7 @@ async def test_invalid_depth_raises_value_error():
     from server import research_and_write
 
     with pytest.raises(ValueError, match="depth"):
-        await research_and_write(prompt="test", depth="ultrafast")
+        await research_and_write(prompt="test", ctx=_mock_ctx(), depth="ultrafast")
 
 
 @pytest.mark.asyncio
@@ -19,7 +28,7 @@ async def test_invalid_output_format_raises_value_error():
     from server import research_and_write
 
     with pytest.raises(ValueError, match="output_format"):
-        await research_and_write(prompt="test", output_format="excel")
+        await research_and_write(prompt="test", ctx=_mock_ctx(), output_format="excel")
 
 
 @pytest.mark.asyncio
@@ -27,7 +36,7 @@ async def test_invalid_output_destination_raises_value_error():
     from server import research_and_write
 
     with pytest.raises(ValueError, match="output_destination"):
-        await research_and_write(prompt="test", output_destination="ftp")
+        await research_and_write(prompt="test", ctx=_mock_ctx(), output_destination="ftp")
 
 
 @pytest.mark.asyncio
@@ -35,7 +44,7 @@ async def test_invalid_doc_type_raises_value_error():
     from server import research_and_write
 
     with pytest.raises(ValueError, match="doc_type"):
-        await research_and_write(prompt="test", doc_type="memo")
+        await research_and_write(prompt="test", ctx=_mock_ctx(), doc_type="memo")
 
 
 @pytest.mark.asyncio
@@ -45,6 +54,7 @@ async def test_none_doc_type_is_accepted():
         "web_results": [], "deep_reads": [], "sources": [],
         "loops_run": 1, "inferred_doc_type": "research",
         "video_summaries": [], "model_knowledge": "",
+        "unresolved_gaps": [],
         "warnings": [],
     }
     mock_output = {
@@ -58,7 +68,7 @@ async def test_none_doc_type_is_accepted():
         patch("server.write_document_async", new=AsyncMock(return_value=("/tmp/out.docx", []))),
     ):
         from server import research_and_write
-        result = await research_and_write(prompt="test topic", doc_type=None)
+        result = await research_and_write(prompt="test topic", ctx=_mock_ctx(), doc_type=None)
 
     assert "output_path" in result
 
@@ -70,6 +80,7 @@ async def test_all_valid_params_accepted():
         "web_results": [], "deep_reads": [], "sources": [],
         "loops_run": 1, "inferred_doc_type": "research",
         "video_summaries": [], "model_knowledge": "",
+        "unresolved_gaps": [],
         "warnings": [],
     }
     mock_output = {
@@ -85,6 +96,7 @@ async def test_all_valid_params_accepted():
         from server import research_and_write
         result = await research_and_write(
             prompt="test",
+            ctx=_mock_ctx(),
             depth="quick",
             doc_type="architecture",
             output_format="md",
@@ -102,6 +114,7 @@ async def test_document_warnings_included_in_response():
         "web_results": [], "deep_reads": [], "sources": [],
         "loops_run": 1, "inferred_doc_type": "research",
         "video_summaries": [], "model_knowledge": "",
+        "unresolved_gaps": [],
         "warnings": [],
     }
     mock_output = {
@@ -117,6 +130,6 @@ async def test_document_warnings_included_in_response():
         )),
     ):
         from server import research_and_write
-        result = await research_and_write(prompt="test")
+        result = await research_and_write(prompt="test", ctx=_mock_ctx())
 
     assert result["warnings"] == ["PDF failed, used docx"]

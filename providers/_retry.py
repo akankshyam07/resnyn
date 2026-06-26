@@ -13,7 +13,7 @@ T = TypeVar("T")
 
 # Delays between attempts: 1 s, 4 s — giving 3 total attempts.
 # time.sleep is safe here: providers are called either from asyncio.to_thread()
-# (knowledge track, synthesizer, write_document) or synchronously on the event
+# (synthesizer, write_document) or synchronously on the event
 # loop (planner, gap detection). The latter blocks briefly, which is acceptable
 # for a single-user tool where transient retries are rare.
 _RETRY_DELAYS = (1.0, 4.0)

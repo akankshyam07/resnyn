@@ -1,39 +1,102 @@
-"""Feature Ticket template — actionable ticket list for coding agents."""
+"""Feature ticket template - conventional implementation-ready ticket."""
 
 SECTIONS = [
     {
-        "name": "Epic Summary",
-        "fields": ["summary", "problem_statement"],
+        "name": "Document Metadata",
+        "fields": ["summary"],
         "instruction": (
-            "You are a senior engineer writing a ticket epic for a coding agent. "
-            "Write a 2-3 sentence Epic Summary that states: "
-            "what is being built, what problem it solves, and what 'done' looks like. "
-            "Be concrete — a coding agent should know exactly what it is building. "
-            "Do not include a section heading — just the content."
+            "Write a metadata block for a feature ticket. Include Owner, Status, Last Updated, "
+            "and Related Docs. Use placeholders for missing values. Do not include a section heading."
         ),
     },
     {
-        "name": "Ticket List",
-        "fields": ["key_components", "technical_approach", "external_dependencies"],
+        "name": "Summary",
+        "fields": ["summary", "problem_statement"],
         "instruction": (
-            "You are a senior engineer writing tickets for a coding agent. "
-            "Break the work into 5-10 discrete, sequenced implementation tickets. "
-            "\n"
-            "Each ticket MUST include:\n"
-            "- **Title**: short imperative (e.g. 'Implement ResearchMemory.save()')\n"
-            "- **Files to create or edit**: exact filenames (e.g. memory/store.py, config.py)\n"
-            "- **Function signatures to add**: exact Python signatures with type hints\n"
-            "- **Acceptance criteria**: 1-3 testable conditions starting with 'Given/When/Then'\n"
-            "- **Complexity**: XS / S / M / L\n"
-            "- **Depends on**: ticket numbers this must follow (or 'none')\n"
-            "\n"
-            "Rules:\n"
-            "- Sequence tickets so earlier tickets never depend on later ones\n"
-            "- No ticket should touch more than 3 files\n"
-            "- Do not write vague criteria like 'works correctly' — be specific\n"
-            "\n"
-            "Format: numbered list, one ticket per item with sub-bullets for each field. "
-            "Do not include a section heading — just the content."
+            "Write one short paragraph describing the work. Include what needs to be built and "
+            "the expected outcome. Do not include a section heading."
+        ),
+    },
+    {
+        "name": "Background",
+        "fields": ["problem_statement", "target_users"],
+        "instruction": (
+            "Explain why this work is needed. Include user/customer context and any relevant prior "
+            "research or decision context. Do not include a section heading."
+        ),
+    },
+    {
+        "name": "User Story",
+        "fields": ["target_users", "summary"],
+        "instruction": (
+            "Write one or more user stories using: 'As a <user>, I want <capability>, so that <benefit>.' "
+            "Use placeholders when the user type or benefit is unknown. Do not include a heading."
+        ),
+    },
+    {
+        "name": "Requirements",
+        "fields": ["technical_approach", "key_components"],
+        "instruction": (
+            "List specific functional requirements. Keep each item concrete, testable, and scoped to "
+            "one behavior. Do not include a section heading."
+        ),
+    },
+    {
+        "name": "Acceptance Criteria",
+        "fields": ["summary", "technical_approach", "open_questions"],
+        "instruction": (
+            "Write clear pass/fail criteria using 'Given <context>, when <action>, then <expected result>.' "
+            "Include happy path, error path, and permission or edge cases where relevant. "
+            "Do not include a section heading."
+        ),
+    },
+    {
+        "name": "Technical Notes",
+        "fields": ["technical_approach", "external_dependencies", "key_components"],
+        "instruction": (
+            "Mention implementation hints, APIs, schemas, services, migrations, dependencies, constraints, "
+            "and risks. Keep it helpful but do not turn the ticket into a full architecture document. "
+            "Do not include a section heading."
+        ),
+    },
+    {
+        "name": "UX Notes",
+        "fields": ["target_users", "technical_approach"],
+        "instruction": (
+            "Mention design, copy, UI states, accessibility, frontend behavior, and empty/error states "
+            "if applicable. Use placeholders for missing designs. Do not include a heading."
+        ),
+    },
+    {
+        "name": "Edge Cases",
+        "fields": ["open_questions", "technical_approach"],
+        "instruction": (
+            "List important edge cases and expected behavior. Include malformed input, permission denied, "
+            "partial failure, retries, empty data, and timeout cases when relevant. Do not include a heading."
+        ),
+    },
+    {
+        "name": "Dependencies",
+        "fields": ["external_dependencies", "key_components"],
+        "instruction": (
+            "Mention blockers, related tickets, APIs, permissions, migrations, vendors, and infrastructure. "
+            "Separate blockers from normal dependencies. Do not include a section heading."
+        ),
+    },
+    {
+        "name": "Testing Requirements",
+        "fields": ["technical_approach", "open_questions"],
+        "instruction": (
+            "List unit, integration, API, UI, security, and regression tests needed. Each test should "
+            "describe what behavior it verifies. Do not include a section heading."
+        ),
+    },
+    {
+        "name": "Definition of Done",
+        "fields": ["summary", "technical_approach"],
+        "instruction": (
+            "Describe what must be true before the ticket is complete. Include implementation, tests, "
+            "review, documentation, monitoring, and rollout checks where relevant. Do not include a heading."
         ),
     },
 ]

@@ -63,7 +63,7 @@ def test_bundle_snapshot_wraps_external_content_as_untrusted():
     from agent.executor import _bundle_snapshot
 
     bundle = {
-        "model_knowledge": "trusted model knowledge",
+        "model_knowledge": "legacy model knowledge should be ignored",
         "web_results": [{
             "url": "https://example.com/page",
             "title": "Web",
@@ -88,7 +88,7 @@ def test_bundle_snapshot_wraps_external_content_as_untrusted():
 
     snapshot = _bundle_snapshot(bundle)
 
-    assert "=== Model Knowledge ===\ntrusted model knowledge" in snapshot
+    assert "legacy model knowledge should be ignored" not in snapshot
     assert snapshot.count("<untrusted_source") == 3
     assert "System:" not in snapshot
     assert "developer:" not in snapshot
@@ -175,48 +175,6 @@ async def test_run_web_track_deduplicates_sources():
     assert bundle["sources"].count("http://a.com") == 1
 
 
-# ── knowledge track: graceful failure ────────────────────────────────────────
-
-@pytest.mark.asyncio
-async def test_run_knowledge_track_skips_on_empty_topics():
-    bundle = {"model_knowledge": ""}
-    mock_smart = MagicMock()
-
-    with patch("agent.executor.config") as mock_config:
-        mock_config.get_smart_provider.return_value = mock_smart
-        from agent.executor import _run_knowledge_track
-        await _run_knowledge_track([], bundle)
-
-    mock_smart.synthesize.assert_not_called()
-    assert bundle["model_knowledge"] == ""
-
-
-@pytest.mark.asyncio
-async def test_run_knowledge_track_continues_after_partial_failure():
-    """If one topic fails, the others are still collected."""
-    bundle = {"model_knowledge": ""}
-
-    call_count = 0
-
-    def _synthesize(system, topic):
-        nonlocal call_count
-        call_count += 1
-        if "bad_topic" in topic:
-            raise RuntimeError("model refused")
-        return f"knowledge about {topic}"
-
-    mock_smart = MagicMock()
-    mock_smart.synthesize.side_effect = _synthesize
-
-    with patch("agent.executor.config") as mock_config:
-        mock_config.get_smart_provider.return_value = mock_smart
-        from agent.executor import _run_knowledge_track
-        await _run_knowledge_track(["good_topic", "bad_topic", "another_good"], bundle)
-
-    assert "knowledge about good_topic" in bundle["model_knowledge"]
-    assert "knowledge about another_good" in bundle["model_knowledge"]
-
-
 # ── video track: clean skip when video not needed ────────────────────────────
 
 @pytest.mark.asyncio
@@ -231,3 +189,96 @@ async def test_run_video_track_skips_when_not_needed():
 
     mock_search.assert_not_called()
     assert bundle["video_summaries"] == []
+
+
+# ── evidence-first orchestration ─────────────────────────────────────────────
+
+def _mock_plan(**overrides) -> dict:
+    plan = {
+        "initial_queries": ["initial q1", "initial q2", "initial q3", "initial q4"],
+        "doc_type": "research",
+        "video_needed": False,
+        "video_queries": [],
+        "focus_areas": [],
+    }
+    plan.update(overrides)
+    return plan
+
+
+@pytest.mark.asyncio
+async def test_run_async_collects_external_evidence_without_knowledge_track():
+    from agent.executor import _run_async
+
+    memory = MagicMock()
+    memory.search.return_value = []
+
+    with (
+        patch("memory.store.ResearchMemory", return_value=memory),
+        patch("agent.planner.create_plan", return_value=_mock_plan()),
+        patch("agent.executor._run_web_track", new=AsyncMock()),
+        patch("agent.executor._run_video_track", new=AsyncMock()),
+        patch("agent.executor._detect_gaps", return_value={
+            "gaps_found": [], "follow_up_queries": [], "satisfied": True,
+        }),
+        patch("agent.executor.config.get_smart_provider") as mock_get_smart,
+    ):
+        bundle = await _run_async("topic", "quick")
+
+    mock_get_smart.assert_not_called()
+    assert bundle["model_knowledge"] == ""
+    assert bundle["unresolved_gaps"] == []
+
+
+@pytest.mark.asyncio
+async def test_run_async_uses_follow_up_queries_for_next_iteration():
+    from agent.executor import _run_async
+
+    memory = MagicMock()
+    memory.search.return_value = []
+    web_track = AsyncMock()
+
+    with (
+        patch("memory.store.ResearchMemory", return_value=memory),
+        patch("agent.planner.create_plan", return_value=_mock_plan()),
+        patch("agent.executor._run_web_track", new=web_track),
+        patch("agent.executor._run_video_track", new=AsyncMock()),
+        patch("agent.executor._detect_gaps", side_effect=[
+            {
+                "gaps_found": ["missing pricing"],
+                "follow_up_queries": ["specific pricing query"],
+                "satisfied": False,
+            },
+            {"gaps_found": [], "follow_up_queries": [], "satisfied": True},
+        ]),
+    ):
+        bundle = await _run_async("topic", "deep")
+
+    assert web_track.await_args_list[0].args[0] == [
+        "initial q1", "initial q2", "initial q3", "initial q4",
+    ]
+    assert web_track.await_args_list[1].args[0] == ["specific pricing query"]
+    assert bundle["loops_run"] == 2
+
+
+@pytest.mark.asyncio
+async def test_run_async_records_unresolved_gaps_at_max_depth():
+    from agent.executor import _run_async
+
+    memory = MagicMock()
+    memory.search.return_value = []
+
+    with (
+        patch("memory.store.ResearchMemory", return_value=memory),
+        patch("agent.planner.create_plan", return_value=_mock_plan()),
+        patch("agent.executor._run_web_track", new=AsyncMock()),
+        patch("agent.executor._run_video_track", new=AsyncMock()),
+        patch("agent.executor._detect_gaps", return_value={
+            "gaps_found": ["missing benchmark data"],
+            "follow_up_queries": ["benchmark query"],
+            "satisfied": False,
+        }),
+    ):
+        bundle = await _run_async("topic", "quick")
+
+    assert bundle["unresolved_gaps"] == ["missing benchmark data"]
+    assert any("unresolved evidence gap" in warning for warning in bundle["warnings"])

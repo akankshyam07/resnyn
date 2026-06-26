@@ -1,121 +1,144 @@
-"""Architecture template — Technical Architecture Document written FOR a coding agent."""
-
-# Section order matters: each section builds on the context established by the previous one.
-# System Overview → Technology Choices → File & Module Structure → External Dependencies
-# → Data Models & Schemas → API Contracts → Implementation Order → Edge Cases & Gotchas
+"""Architecture template - conventional technical architecture document."""
 
 SECTIONS = [
     {
-        "name": "System Overview",
+        "name": "Document Metadata",
+        "fields": ["summary"],
+        "instruction": (
+            "Write a metadata block for an architecture document. Include Owner, Status, "
+            "Last Updated, and Related Docs. Use placeholders when values are missing. "
+            "Do not include a section heading - just the content."
+        ),
+    },
+    {
+        "name": "Overview",
         "fields": ["summary", "technical_approach"],
         "instruction": (
-            "You are a software architect writing documentation FOR a coding agent, not a human. "
-            "Write a System Overview section. "
-            "Describe the system in terms a coding agent needs: "
-            "what it does, how data flows through it end-to-end, and what the runtime model is "
-            "(async/sync, event-driven, request-response). "
-            "Name the entry point, the main processing pipeline, and the output. "
-            "Use a numbered flow description: '1. Client calls X → 2. Y processes → 3. Z is written'. "
-            "No marketing language. No vague nouns like 'solution' or 'platform'. "
-            "Do not include a section heading — just the content."
+            "Summarize the system, its purpose, and the main architectural idea. Keep it concise "
+            "and technical enough for engineers and reviewers. Do not include a section heading."
         ),
     },
     {
-        "name": "Technology Choices",
-        "fields": ["external_dependencies", "technical_approach", "model_knowledge"],
+        "name": "Context",
+        "fields": ["problem_statement", "target_users", "existing_solutions"],
         "instruction": (
-            "You are a software architect writing documentation FOR a coding agent. "
-            "Write a Technology Choices section. "
-            "For each major technology used: name it with exact version (e.g. 'FastMCP 2.x', "
-            "'chromadb 0.5+', 'openai 1.40+'), state WHY it was chosen over alternatives, "
-            "and state any known limitations the coding agent must work around. "
-            "Format: one subsection per technology. "
-            "Do not include a section heading — just the content."
+            "Explain where this system fits in the larger product, platform, or ecosystem. "
+            "Mention upstream and downstream systems if known. Use placeholders for unknown context. "
+            "Do not include a section heading."
         ),
     },
     {
-        "name": "File & Module Structure",
-        "fields": ["key_components", "technical_approach"],
+        "name": "Goals and Constraints",
+        "fields": ["summary", "technical_approach", "open_questions"],
         "instruction": (
-            "You are a software architect writing documentation FOR a coding agent. "
-            "Write a File & Module Structure section. "
-            "List every file in the project with its exact path (e.g. agent/executor.py) "
-            "and a one-line description of its responsibility. "
-            "Group by directory. Show import dependencies: 'X imports from Y'. "
-            "A coding agent must be able to know exactly which file to edit for any task. "
-            "Format: grouped by directory with bullet per file. "
-            "Do not include a section heading — just the content."
+            "List design goals, technical constraints, business constraints, and assumptions. "
+            "Separate facts, assumptions, and open constraints. Do not include a section heading."
         ),
     },
     {
-        "name": "External Dependencies",
-        "fields": ["external_dependencies"],
-        "instruction": (
-            "You are a software architect writing documentation FOR a coding agent. "
-            "Write an External Dependencies section. "
-            "For each external service or library: "
-            "name it with version pin, the env var(s) needed to configure it, "
-            "how to initialise it in code (exact import + constructor call), "
-            "and what happens when it is unavailable (error type, fallback behaviour). "
-            "Format: one subsection per dependency. "
-            "Do not include a section heading — just the content."
-        ),
-    },
-    {
-        "name": "Data Models & Schemas",
+        "name": "High-Level Architecture",
         "fields": ["technical_approach", "key_components"],
         "instruction": (
-            "You are a software architect writing documentation FOR a coding agent. "
-            "Write a Data Models & Schemas section. "
-            "Define every major data structure as a Python TypedDict or dataclass with field names, "
-            "types, and a one-line description per field. "
-            "Include: inputs, outputs, and internal data passed between modules. "
-            "If a field is optional, mark it with Optional[type] and state the default. "
-            "Do not include a section heading — just the content."
+            "Describe the major components and how they relate. If a diagram is available in the "
+            "context, reference it. Include a concise end-to-end flow. Do not include a section heading."
         ),
     },
     {
-        "name": "API Contracts",
+        "name": "Component Breakdown",
+        "fields": ["key_components", "technical_approach", "external_dependencies"],
+        "instruction": (
+            "For each major component, document responsibility, inputs, outputs, dependencies, "
+            "and failure modes. Use a table if it improves clarity. Do not include a section heading."
+        ),
+    },
+    {
+        "name": "Data Flow",
+        "fields": ["technical_approach", "key_components"],
+        "instruction": (
+            "Explain how data moves through the system from start to finish. Include ingress, "
+            "processing, storage, external calls, outputs, and error paths. Do not include a heading."
+        ),
+    },
+    {
+        "name": "API Design",
         "fields": ["technical_approach", "external_dependencies"],
         "instruction": (
-            "You are a software architect writing documentation FOR a coding agent. "
-            "Write an API Contracts section. "
-            "Define every public function and MCP tool signature with: "
-            "exact Python signature including all type hints, "
-            "what each parameter means, "
-            "return type and shape, "
-            "and what errors can be raised and why. "
-            "Format: one subsection per function/tool. "
-            "Do not include a section heading — just the content."
+            "Document APIs, request and response shapes, authentication, error handling, versioning, "
+            "and rate limits where known. Use placeholders for missing endpoint details. "
+            "Do not include a section heading."
         ),
     },
     {
-        "name": "Implementation Order",
-        "fields": ["key_components", "technical_approach"],
+        "name": "Data Model",
+        "fields": ["technical_approach", "key_components"],
         "instruction": (
-            "You are a software architect writing documentation FOR a coding agent. "
-            "Write an Implementation Order section. "
-            "List the exact sequence in which to build this system, numbered step by step. "
-            "For each step: name the file(s) to create, the function(s) to implement, "
-            "and a checkpoint command to verify it works before moving on. "
-            "Each step should be independently testable. "
-            "State blocking dependencies explicitly: 'Step 3 requires Step 1 to be complete'. "
-            "Do not include a section heading — just the content."
+            "Describe entities, tables, objects, indexes, relationships, retention, and ownership. "
+            "Clearly mark inferred or missing details. Do not include a section heading."
         ),
     },
     {
-        "name": "Edge Cases & Gotchas",
-        "fields": ["open_questions", "technical_approach", "external_dependencies", "model_knowledge"],
+        "name": "Infrastructure",
+        "fields": ["external_dependencies", "technical_approach"],
         "instruction": (
-            "You are a senior engineer writing documentation FOR a coding agent. "
-            "Write an Edge Cases & Gotchas section. "
-            "List every non-obvious failure mode, race condition, API quirk, or subtle invariant "
-            "that a coding agent might get wrong. "
-            "For each: describe the scenario, what goes wrong, and exactly how to handle it. "
-            "Include: async/sync context mismatches, API rate limits, schema validation failures, "
-            "missing env vars, partial failures in parallel tasks, and encoding issues. "
-            "Format: numbered list. Each item must be specific — no generic advice. "
-            "Do not include a section heading — just the content."
+            "Cover cloud services, compute, storage, networking, queues, secrets, and deployment "
+            "topology. Include environment variables and permissions when relevant. "
+            "Do not include a section heading."
+        ),
+    },
+    {
+        "name": "Security Architecture",
+        "fields": ["technical_approach", "external_dependencies", "key_components"],
+        "instruction": (
+            "Summarize authentication, authorization, encryption, secrets, IAM, isolation, audit logs, "
+            "and data boundaries. Include security assumptions and risks. Do not include a heading."
+        ),
+    },
+    {
+        "name": "Scalability and Performance",
+        "fields": ["technical_approach", "external_dependencies"],
+        "instruction": (
+            "Describe expected load, bottlenecks, caching, rate limits, concurrency, and scaling strategy. "
+            "Use concrete numbers when available and placeholders otherwise. Do not include a heading."
+        ),
+    },
+    {
+        "name": "Reliability and Failure Handling",
+        "fields": ["technical_approach", "open_questions", "external_dependencies"],
+        "instruction": (
+            "Cover retries, timeouts, idempotency, fallbacks, partial failures, disaster recovery, "
+            "and operational failure modes. Do not include a section heading."
+        ),
+    },
+    {
+        "name": "Observability",
+        "fields": ["technical_approach", "key_components"],
+        "instruction": (
+            "Define logs, metrics, traces, alerts, dashboards, and audit events. Include what should "
+            "be monitored during rollout and steady state. Do not include a section heading."
+        ),
+    },
+    {
+        "name": "Alternatives Considered",
+        "fields": ["existing_solutions", "technical_approach", "external_dependencies", "open_questions"],
+        "instruction": (
+            "Explain rejected designs, competing approaches, and tradeoffs. Separate source-backed "
+            "facts, assumptions, and recommendations. Do not include a section heading."
+        ),
+    },
+    {
+        "name": "Migration or Rollout Plan",
+        "fields": ["technical_approach", "external_dependencies"],
+        "instruction": (
+            "Describe how the architecture will be introduced safely, including migration, compatibility, "
+            "feature flags, rollback, and validation. Do not include a section heading."
+        ),
+    },
+    {
+        "name": "Open Questions",
+        "fields": ["open_questions"],
+        "instruction": (
+            "List unresolved technical decisions. For each, explain what decision it blocks and who "
+            "should resolve it if known. Do not include a section heading."
         ),
     },
 ]

@@ -6,6 +6,7 @@ import logging
 import os
 import re
 import subprocess
+import time
 
 import config
 from agent.schemas import ResearchOutput
@@ -72,8 +73,7 @@ def _build_context(fields: list[str], output: ResearchOutput) -> str:
                 serialised = "\n".join(f"- {item}" for item in val)
             parts.append(f"{field}:\n{serialised}")
         elif isinstance(val, str) and val.strip():
-            limit = 10000 if field == "model_knowledge" else 4000
-            truncated = val[:limit] + " [truncated]" if len(val) > limit else val
+            truncated = val[:4000] + " [truncated]" if len(val) > 4000 else val
             parts.append(f"{field}:\n{truncated}")
     return "\n\n".join(parts)
 
@@ -86,13 +86,17 @@ async def _generate_all_sections(
     diagram_path: str,
 ) -> tuple[list[dict], list[str]]:
     """Generate all section contents in parallel. Returns (sections_content, warnings)."""
+    from agent.executor import _run_usage
+    u = _run_usage.get()
     smart = config.get_smart_provider()
 
     async def _gen(section: dict) -> dict:
         context = _build_context(section["fields"], output)
         if diagram_path and section["name"].lower() in ("system overview", "overview", "executive summary"):
             context += f"\n\nDiagram: {diagram_path}"
-        content = await asyncio.to_thread(smart.synthesize, section["instruction"], context)
+        content = await asyncio.to_thread(
+            smart.synthesize, section["instruction"], context, usage=u, role="writing"
+        )
         return {"name": section["name"], "content": content.strip()}
 
     raw = await asyncio.gather(*[_gen(s) for s in sections], return_exceptions=True)
@@ -215,27 +219,41 @@ def _write_notion(
     page_id = response["id"]
     page_url = f"https://www.notion.so/{page_id.replace('-', '')}"
 
-    # Cap total batches so a pathologically large document can't drive unbounded API calls.
-    _MAX_NOTION_BATCHES = 50
+    _MAX_NOTION_BATCHES = 500  # 50,000 blocks — a hard guardrail against runaway API calls
     remaining = children[100:]
     batch_num = 1
+    block_cursor = 100
     while remaining:
         if batch_num > _MAX_NOTION_BATCHES:
+            blocks_lost = len(remaining)
             msg = (
-                f"Notion document exceeded {_MAX_NOTION_BATCHES} append batches; "
-                f"{len(remaining)} block(s) were not written"
+                f"Notion document hit the {_MAX_NOTION_BATCHES}-batch safety cap; "
+                f"{blocks_lost} block(s) from position {block_cursor} were not written"
             )
             logger.warning("write_document: %s", msg)
             warnings.append(msg)
             break
         chunk, remaining = remaining[:100], remaining[100:]
-        try:
-            notion.blocks.children.append(block_id=page_id, children=chunk)
-        except Exception as exc:
-            msg = f"Notion append batch {batch_num} failed (page partially written): {exc}"
+        last_exc: Exception | None = None
+        for delay in (0.0, 1.0, 4.0):
+            if delay:
+                time.sleep(delay)
+            try:
+                notion.blocks.children.append(block_id=page_id, children=chunk)
+                last_exc = None
+                break
+            except Exception as exc:
+                last_exc = exc
+        if last_exc is not None:
+            blocks_lost = len(chunk) + len(remaining)
+            msg = (
+                f"Notion append batch {batch_num} failed after retries "
+                f"(blocks {block_cursor}–{block_cursor + blocks_lost} not written): {last_exc}"
+            )
             logger.error("write_document: %s", msg)
             warnings.append(msg)
             break
+        block_cursor += len(chunk)
         batch_num += 1
 
     return page_url, warnings

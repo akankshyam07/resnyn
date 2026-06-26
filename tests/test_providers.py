@@ -1,5 +1,6 @@
 """Tests for provider error normalization and ProviderError behavior."""
 
+import pytest
 
 from providers.errors import ErrorCategory, ProviderError
 
@@ -118,64 +119,53 @@ def test_azure_normalize_unknown():
     assert err.category == ErrorCategory.UNKNOWN
 
 
-# ── OpenAI error normalization ────────────────────────────────────────────────
+# ── Custom (OpenAI-compatible) error normalization ────────────────────────────
 
-def test_openai_normalize_auth_error():
+def test_custom_normalize_auth_error():
     import openai as _openai
 
-    from providers.openai import _normalize
+    from providers.custom import _normalize
 
     mock_exc = _openai.AuthenticationError.__new__(_openai.AuthenticationError)
     mock_exc.args = ("invalid key",)
-    err = _normalize(mock_exc, "gpt-4.1-nano")
+    err = _normalize(mock_exc, "my-model")
     assert err.category == ErrorCategory.AUTH
+    assert "my-model" in str(err)
 
 
-def test_openai_normalize_rate_limit():
+def test_custom_normalize_rate_limit():
     import openai as _openai
 
-    from providers.openai import _normalize
+    from providers.custom import _normalize
 
     mock_exc = _openai.RateLimitError.__new__(_openai.RateLimitError)
     mock_exc.args = ("rate limited",)
-    err = _normalize(mock_exc, "gpt-4.1-nano")
-    assert err.category == ErrorCategory.RATE_LIMIT
-
-
-# ── Anthropic error normalization ─────────────────────────────────────────────
-
-def test_anthropic_normalize_auth_error():
-    import anthropic as _anthropic
-
-    from providers.anthropic import _normalize
-
-    mock_exc = _anthropic.AuthenticationError.__new__(_anthropic.AuthenticationError)
-    mock_exc.args = ("invalid key",)
-    err = _normalize(mock_exc, "claude-haiku-4-5")
-    assert err.category == ErrorCategory.AUTH
-
-
-def test_anthropic_normalize_rate_limit():
-    import anthropic as _anthropic
-
-    from providers.anthropic import _normalize
-
-    mock_exc = _anthropic.RateLimitError.__new__(_anthropic.RateLimitError)
-    mock_exc.args = ("rate limited",)
-    err = _normalize(mock_exc, "claude-haiku-4-5")
+    err = _normalize(mock_exc, "my-model")
     assert err.category == ErrorCategory.RATE_LIMIT
     assert err.is_transient
 
 
-def test_anthropic_normalize_timeout():
-    import anthropic as _anthropic
+def test_custom_normalize_context_length():
+    import openai as _openai
 
-    from providers.anthropic import _normalize
+    from providers.custom import _normalize
 
-    mock_exc = _anthropic.APITimeoutError.__new__(_anthropic.APITimeoutError)
+    mock_exc = _openai.BadRequestError.__new__(_openai.BadRequestError)
+    mock_exc.args = ("This model's maximum context length is 8192 tokens",)
+    err = _normalize(mock_exc, "my-model")
+    assert err.category == ErrorCategory.CONTEXT_LENGTH
+
+
+def test_custom_normalize_timeout():
+    import openai as _openai
+
+    from providers.custom import _normalize
+
+    mock_exc = _openai.APITimeoutError.__new__(_openai.APITimeoutError)
     mock_exc.args = ("timed out",)
-    err = _normalize(mock_exc, "claude-haiku-4-5")
+    err = _normalize(mock_exc, "my-model")
     assert err.category == ErrorCategory.TIMEOUT
+    assert err.is_transient
 
 
 # ── supports_vision flag ──────────────────────────────────────────────────────
@@ -190,11 +180,26 @@ def test_azure_provider_supports_vision():
     assert AzureProvider.supports_vision is True
 
 
-def test_openai_provider_supports_vision():
-    from providers.openai import OpenAIProvider
-    assert OpenAIProvider.supports_vision is True
+def test_custom_provider_supports_vision():
+    from providers.custom import CustomProvider
+    assert CustomProvider.supports_vision is True
 
 
-def test_anthropic_provider_supports_vision():
-    from providers.anthropic import AnthropicProvider
-    assert AnthropicProvider.supports_vision is True
+# ── config provider selection ─────────────────────────────────────────────────
+
+def test_unknown_model_provider_points_to_guide(monkeypatch):
+    import config
+
+    monkeypatch.setattr(config, "MODEL_PROVIDER", "anthropic")
+    with pytest.raises(ValueError) as exc:
+        config.get_nano_provider()
+    assert "guides/PROVIDERS.md" in str(exc.value)
+
+
+def test_unknown_vision_provider_points_to_guide(monkeypatch):
+    import config
+
+    monkeypatch.setattr(config, "VISION_PROVIDER", "openai")
+    with pytest.raises(ValueError) as exc:
+        config.get_vision_provider()
+    assert "guides/PROVIDERS.md" in str(exc.value)

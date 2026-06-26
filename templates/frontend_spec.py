@@ -1,103 +1,133 @@
-"""Frontend Spec template — specification for designers and frontend developers."""
+"""Frontend spec template - conventional UI behavior and state specification."""
 
 SECTIONS = [
     {
-        "name": "Product Overview",
+        "name": "Document Metadata",
+        "fields": ["summary"],
+        "instruction": (
+            "Write a metadata block for a frontend specification. Include Owner, Status, "
+            "Last Updated, and Related Docs. Use placeholders for missing values. "
+            "Do not include a section heading - just the content."
+        ),
+    },
+    {
+        "name": "Overview",
         "fields": ["summary", "problem_statement"],
         "instruction": (
-            "You are a product designer. Write a Product Overview section for a frontend spec. "
-            "Audience: frontend engineers and UX designers. "
-            "Cover: what the product does, the core user problem it solves, and the key UX principle. "
-            "Length: 2 paragraphs. No jargon. "
-            "Do not include a section heading — just the content."
+            "Describe the UI feature, page, or workflow. Explain what users can accomplish and "
+            "what problem the interface solves. Do not include a section heading."
+        ),
+    },
+    {
+        "name": "User Goals",
+        "fields": ["target_users", "problem_statement"],
+        "instruction": (
+            "Explain what each user type should be able to accomplish. Keep goals outcome-oriented "
+            "and separate them from implementation details. Do not include a section heading."
+        ),
+    },
+    {
+        "name": "Screens and Routes",
+        "fields": ["key_components", "technical_approach"],
+        "instruction": (
+            "List pages, routes, modals, drawers, tabs, and navigation behavior. For each screen, "
+            "state purpose, route if known, entry points, and exit paths. Do not include a heading."
+        ),
+    },
+    {
+        "name": "Layout Structure",
+        "fields": ["technical_approach", "key_components"],
+        "instruction": (
+            "Describe page layout, regions, hierarchy, and responsive behavior. Mention desktop, "
+            "tablet, and mobile differences where known. Do not include a section heading."
+        ),
+    },
+    {
+        "name": "Components",
+        "fields": ["key_components", "technical_approach"],
+        "instruction": (
+            "For each UI component, include purpose, props or data needed, states, events or actions, "
+            "and error handling. Use placeholders for unknown props. Do not include a heading."
         ),
     },
     {
         "name": "User Flows",
         "fields": ["target_users", "technical_approach"],
         "instruction": (
-            "You are a product designer. Write a User Flows section. "
-            "For each user type: describe the primary flow as a numbered sequence of steps "
-            "(e.g. 1. User opens dashboard → 2. Clicks 'New Research' → ...). "
-            "Include happy path and at least one error/edge case path per flow. "
-            "Keep steps concrete — name specific UI elements, not abstract actions. "
-            "Do not include a section heading — just the content."
+            "Describe primary, secondary, and edge-case flows as numbered steps. Name specific UI "
+            "elements and transitions when possible. Do not include a section heading."
         ),
     },
     {
-        "name": "Screen Inventory",
-        "fields": ["key_components", "technical_approach"],
-        "instruction": (
-            "You are a frontend architect. Write a Screen Inventory section. "
-            "List every screen/page/view in the application. "
-            "For each: name it, state its purpose in one sentence, and list its primary UI elements. "
-            "Format: a bulleted list with sub-bullets for UI elements. "
-            "Do not include a section heading — just the content."
-        ),
-    },
-    {
-        "name": "Component Hierarchy",
-        "fields": ["key_components"],
-        "instruction": (
-            "You are a frontend architect. Write a Component Hierarchy section. "
-            "Define the React/Vue/framework component tree. "
-            "Show parent-child relationships using indented list notation. "
-            "For each component: name it (PascalCase), and describe its responsibility in 3-5 words. "
-            "Example:\n"
-            "- App\n"
-            "  - Layout\n"
-            "    - Sidebar (navigation tree)\n"
-            "    - MainPanel (content area)\n"
-            "Do not include a section heading — just the content."
-        ),
-    },
-    {
-        "name": "State Management",
-        "fields": ["technical_approach", "key_components"],
-        "instruction": (
-            "You are a frontend architect. Write a State Management section. "
-            "Cover: what state management approach is used (Redux/Zustand/Context/etc.), "
-            "what global state exists vs local component state, "
-            "how async data fetching is handled (React Query, SWR, custom hooks), "
-            "and how state is persisted across sessions if applicable. "
-            "Be specific — name the library and describe the store shape. "
-            "Do not include a section heading — just the content."
-        ),
-    },
-    {
-        "name": "API Contracts",
+        "name": "Data Requirements",
         "fields": ["external_dependencies", "technical_approach"],
         "instruction": (
-            "You are a frontend engineer. Write an API Contracts section. "
-            "List every backend endpoint the frontend consumes. "
-            "For each: method + path, request shape (key fields), response shape (key fields), "
-            "auth mechanism, and error states the UI must handle. "
-            "Format: one subsection per endpoint. "
-            "Do not include a section heading — just the content."
+            "List APIs, fields, loading behavior, polling, caching, refresh behavior, and optimistic "
+            "updates if relevant. Clearly mark missing API details. Do not include a heading."
+        ),
+    },
+    {
+        "name": "UI States",
+        "fields": ["technical_approach", "open_questions"],
+        "instruction": (
+            "Specify loading, empty, success, error, disabled, permission denied, and partial-data "
+            "states. Include expected copy or placeholders where copy is unknown. Do not include a heading."
+        ),
+    },
+    {
+        "name": "Validation Rules",
+        "fields": ["technical_approach"],
+        "instruction": (
+            "Document form validation, input constraints, error messages, client/server validation split, "
+            "and submit behavior. Use placeholders for missing field limits. Do not include a heading."
+        ),
+    },
+    {
+        "name": "Interaction Details",
+        "fields": ["technical_approach", "key_components"],
+        "instruction": (
+            "Describe clicks, hovers, keyboard behavior, filters, sorting, search, pagination, navigation, "
+            "and destructive action confirmations. Do not include a section heading."
         ),
     },
     {
         "name": "Accessibility Requirements",
-        "fields": ["target_users"],
+        "fields": ["target_users", "technical_approach"],
         "instruction": (
-            "You are a frontend engineer. Write an Accessibility Requirements section. "
-            "Target standard: WCAG 2.1 AA. "
-            "List specific requirements: keyboard navigation, screen reader support, "
-            "colour contrast ratios, focus management, ARIA labelling. "
-            "For each: state the requirement, the component it applies to, and how to verify it. "
-            "Format: bullet list. "
-            "Do not include a section heading — just the content."
+            "Cover keyboard support, ARIA labels, contrast, focus states, screen reader behavior, "
+            "and WCAG expectations. Include how to verify each requirement. Do not include a heading."
         ),
     },
     {
-        "name": "Open Design Questions",
+        "name": "Responsive Behavior",
+        "fields": ["technical_approach"],
+        "instruction": (
+            "Explain desktop, tablet, and mobile differences. Include layout changes, navigation changes, "
+            "and component behavior at smaller widths. Do not include a section heading."
+        ),
+    },
+    {
+        "name": "Analytics and Events",
+        "fields": ["summary", "technical_approach"],
+        "instruction": (
+            "List product analytics events or telemetry. For each event, include trigger, properties, "
+            "and why it matters. Use placeholders when event names are unknown. Do not include a heading."
+        ),
+    },
+    {
+        "name": "Dependencies",
+        "fields": ["external_dependencies", "key_components"],
+        "instruction": (
+            "Mention design system, icons, API dependencies, feature flags, permissions, and related teams. "
+            "Call out blockers separately. Do not include a section heading."
+        ),
+    },
+    {
+        "name": "Open Questions",
         "fields": ["open_questions"],
         "instruction": (
-            "You are a product designer. Write an Open Design Questions section. "
-            "List unresolved design and UX questions. "
-            "For each: state the question, the design decision it blocks, and who should resolve it. "
-            "Format: numbered list. "
-            "Do not include a section heading — just the content."
+            "List unresolved UX, design, data, and product decisions. For each, state the decision it blocks. "
+            "Do not include a section heading."
         ),
     },
 ]

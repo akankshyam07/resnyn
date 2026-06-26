@@ -2,12 +2,14 @@
 
 import asyncio
 import logging
+import os
 from typing import Any
 
-from fastmcp import FastMCP
+from fastmcp import Context, FastMCP
 
 import config
 from agent import executor
+from agent.schemas import RunUsage
 from agent.synthesizer import synthesize
 from memory.store import ResearchMemory
 from tools.write_document import write_document_async
@@ -18,7 +20,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-mcp = FastMCP("research-mcp")
+mcp = FastMCP("resnyn")
 
 _VALID_DEPTHS = {"quick", "deep", "exhaustive"}
 _VALID_FORMATS = {"md", "docx", "pdf"}
@@ -31,6 +33,7 @@ _VALID_DOC_TYPES = {
 @mcp.tool()
 async def research_and_write(
     prompt: str,
+    ctx: Context,
     depth: str = config.DEFAULT_DEPTH,
     doc_type: str | None = None,
     output_format: str = config.DEFAULT_OUTPUT_FORMAT,
@@ -86,7 +89,9 @@ async def research_and_write(
     logger.debug("research_and_write: prompt=%r", prompt[:200])
 
     # 1. Research loop — executor handles: memory search, planner, iterative web/knowledge/video
-    bundle = await executor.run_async(prompt, depth)
+    await ctx.info("Planning research queries...")
+    run_usage = RunUsage()
+    bundle = await executor.run_async(prompt, depth, usage=run_usage, ctx=ctx)
     logger.info(
         "research_and_write: bundle collected — web=%d deep=%d sources=%d",
         len(bundle.get("web_results", [])),
@@ -96,6 +101,10 @@ async def research_and_write(
 
     # 2. Synthesize raw bundle → ResearchOutput (sync LLM call → run in thread)
     #    synthesize() auto-saves the output to ChromaDB memory before returning
+    await ctx.info(
+        f"Research complete — {len(bundle.get('sources', []))} sources, "
+        f"{bundle.get('loops_run', 0)} loop(s). Synthesising..."
+    )
     output = await asyncio.to_thread(synthesize, bundle, prompt)
     logger.info(
         "research_and_write: synthesized — diagram_needed=%s doc_type_inferred=%s",
@@ -106,6 +115,7 @@ async def research_and_write(
     # 3. Generate diagram + write document (fully async)
     # Resolve doc_type: caller's explicit choice > planner's inference > config default
     resolved_doc_type = doc_type or bundle.get("inferred_doc_type") or config.DEFAULT_DOC_TYPE
+    await ctx.info(f"Writing {resolved_doc_type} document ({output_format})...")
     path, doc_warnings = await write_document_async(
         output,
         topic=prompt,
@@ -115,6 +125,7 @@ async def research_and_write(
         notion_parent_id=notion_parent_id,
     )
     logger.info("research_and_write: document written to %s", path)
+    await ctx.info(f"Done — {path}")
     all_warnings = bundle.get("warnings", []) + doc_warnings
     if all_warnings:
         logger.warning("research_and_write: %d warning(s): %s", len(all_warnings), all_warnings)
@@ -125,7 +136,169 @@ async def research_and_write(
         "sources_count": len(output.get("sources", [])),
         "diagram_path": output.get("diagram_path") or "",
         "loops_run": bundle.get("loops_run", 0),
+        "doc_type_used": resolved_doc_type,
+        "usage": run_usage.to_dict(),
         "warnings": all_warnings,
+    }
+
+
+@mcp.tool()
+def doctor() -> dict[str, Any]:
+    """
+    Validate the current configuration and report what is working.
+
+    Checks provider credentials, search API keys, memory, and output directory.
+    Returns a per-check status and a top-level 'ready' flag. Run this before your
+    first research run to confirm everything is wired up correctly.
+
+    Returns:
+        {
+            "provider": str,            # MODEL_PROVIDER value
+            "planning_model": str,      # model/deployment used for planning
+            "writing_model": str,       # model/deployment used for writing
+            "vision_model": str,        # model/deployment used for vision (if set)
+            "checks": {
+                "planning_provider": "ok" | "error: <reason>",
+                "writing_provider":  "ok" | "error: <reason>",
+                "vision_provider":   "ok" | "skipped — VISION_PROVIDER not set" | "error: <reason>",
+                "tavily":            "ok" | "skipped — TAVILY_API_KEY not set",
+                "firecrawl":         "ok" | "skipped — FIRECRAWL_API_KEY not set",
+                "youtube":           "ok" | "skipped — YOUTUBE_API_KEY not set",
+                "memory":            "ok — N past runs found" | "error: <reason>",
+                "output_dir":        "ok — <path>" | "error: <reason>",
+            },
+            "ready": bool,              # True only if all non-skipped checks pass
+        }
+    """
+    checks: dict[str, str] = {}
+    planning_model = ""
+    writing_model = ""
+    vision_model = ""
+
+    # ── Planning provider ────────────────────────────────────────────────────
+    try:
+        p = config.get_nano_provider()
+        planning_model = getattr(p, "deployment", None) or getattr(p, "model", "")
+        checks["planning_provider"] = "ok"
+    except Exception as exc:
+        checks["planning_provider"] = f"error: {exc}"
+
+    # ── Writing provider ─────────────────────────────────────────────────────
+    try:
+        s = config.get_smart_provider()
+        writing_model = getattr(s, "deployment", None) or getattr(s, "model", "")
+        checks["writing_provider"] = "ok"
+    except Exception as exc:
+        checks["writing_provider"] = f"error: {exc}"
+
+    # ── Vision provider (optional) ───────────────────────────────────────────
+    if config.VISION_PROVIDER:
+        try:
+            v = config.get_vision_provider()
+            vision_model = getattr(v, "deployment", None) or getattr(v, "model", "")
+            checks["vision_provider"] = "ok"
+        except Exception as exc:
+            checks["vision_provider"] = f"error: {exc}"
+    else:
+        checks["vision_provider"] = "skipped — VISION_PROVIDER not set"
+
+    # ── Search APIs ──────────────────────────────────────────────────────────
+    checks["tavily"] = (
+        "ok" if config.TAVILY_API_KEY else "skipped — TAVILY_API_KEY not set"
+    )
+    checks["firecrawl"] = (
+        "ok" if config.FIRECRAWL_API_KEY else "skipped — FIRECRAWL_API_KEY not set"
+    )
+    checks["youtube"] = (
+        "ok" if config.YOUTUBE_API_KEY else "skipped — YOUTUBE_API_KEY not set (video track disabled)"
+    )
+
+    # ── Memory ───────────────────────────────────────────────────────────────
+    try:
+        mem = ResearchMemory()
+        count = mem._collection.count()
+        checks["memory"] = f"ok — {count} past run{'s' if count != 1 else ''} found"
+    except Exception as exc:
+        checks["memory"] = f"error: {exc}"
+
+    # ── Output directory ─────────────────────────────────────────────────────
+    out_dir = os.path.abspath(config.DEFAULT_OUTPUT_DIR)
+    try:
+        os.makedirs(out_dir, exist_ok=True)
+        checks["output_dir"] = f"ok — {out_dir}"
+    except Exception as exc:
+        checks["output_dir"] = f"error: {exc}"
+
+    ready = all(
+        v == "ok" or v.startswith("ok —") or v.startswith("skipped")
+        for v in checks.values()
+    )
+
+    return {
+        "provider": config.MODEL_PROVIDER,
+        "planning_model": planning_model,
+        "writing_model": writing_model,
+        "vision_model": vision_model,
+        "checks": checks,
+        "ready": ready,
+    }
+
+
+@mcp.tool()
+def preview_research_plan(
+    prompt: str,
+    doc_type: str | None = None,
+) -> dict[str, Any]:
+    """
+    Generate a research plan without running any research.
+
+    Runs only the planner (one cheap model call). Returns the queries it would
+    run, the inferred document type, and estimated costs per depth level. Use
+    this to preview what will happen before committing to a full research run.
+
+    Args:
+        prompt:   The research topic or question.
+        doc_type: Optional override for the document type. If omitted, the
+                  planner infers it from the prompt.
+
+    Returns:
+        {
+            "doc_type": str,                  # inferred or overridden
+            "initial_queries": list[str],     # web search queries
+            "video_needed": bool,
+            "video_queries": list[str],
+            "focus_areas": list[str],
+            "estimated_cost": {
+                "quick":      "~$0.08  (1 loop)",
+                "deep":       "~$0.15  (3 loops)",
+                "exhaustive": "~$0.25  (5 loops)",
+            },
+        }
+    """
+    from agent.planner import create_plan
+    from memory.preferences import get_preferences
+    from memory.store import ResearchMemory
+
+    prefs = get_preferences()
+    if doc_type:
+        prefs = prefs._replace(doc_type=doc_type)
+
+    mem = ResearchMemory()
+    past = mem.search(prompt, n=2)
+
+    plan = create_plan(prompt, past_context=past, prefs=prefs)
+
+    return {
+        "doc_type": plan["doc_type"],
+        "initial_queries": plan["initial_queries"],
+        "video_needed": plan["video_needed"],
+        "video_queries": plan["video_queries"],
+        "focus_areas": plan["focus_areas"],
+        "estimated_cost": {
+            "quick":      "~$0.08  (1 loop)",
+            "deep":       "~$0.15  (3 loops)",
+            "exhaustive": "~$0.25  (5 loops)",
+        },
     }
 
 
