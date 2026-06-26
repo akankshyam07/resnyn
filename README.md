@@ -1,6 +1,6 @@
-# research-mcp
+# resnyn
 
-`research-mcp` is a local MCP server that researches a topic and writes a document.
+`resnyn` is a local MCP server that researches a topic and writes a document.
 
 You give it a prompt. It can:
 
@@ -8,20 +8,71 @@ You give it a prompt. It can:
 - read web pages with Firecrawl
 - summarize YouTube videos when useful
 - use a model for planning, gap checks, synthesis, and writing
+- run evidence-first gap detection and follow-up searches before final synthesis
+- preserve unresolved evidence gaps as open questions instead of filling them with guesses
+- generate claim-level citations from consulted sources
+- sanitize source URLs before returning or storing them
+- report token usage and estimated model cost when rates are known
+- preview a research plan before spending on a full run
+- diagnose provider, search, memory, and output configuration with `doctor`
 - save past research in local memory
 - write Markdown, Word, PDF, or Notion output
 
+## Interesting Features
+
+### Evidence-first research loop
+
+Resnyn does not jump straight from a prompt to a polished answer. It first collects
+external evidence, deep-reads promising sources, and asks a cheaper planning model to
+identify missing context. Follow-up searches run until the selected depth is reached or
+the research looks complete.
+
+### Gap-aware synthesis
+
+If the loop still has unanswered questions, those gaps are carried into the final
+document as open questions. The synthesizer is instructed not to silently fill missing
+facts with model-only background knowledge.
+
+### Citation-aware output
+
+The synthesizer returns claim-level citations that must point to URLs from the collected
+source list. The writer appends a deterministic Citations section when citations are
+available, and citations with hallucinated URLs are dropped.
+
+### Provider-neutral models
+
+Use Azure OpenAI or any OpenAI-compatible endpoint through the `custom` provider. That
+covers hosted APIs such as OpenAI-compatible gateways and local servers such as Ollama,
+vLLM, or LM Studio.
+
+### Run preview and health checks
+
+Use `preview_research_plan` to see the inferred document type, planned web/video
+queries, and depth estimates before running full research. Use `doctor` to validate
+provider credentials, search keys, memory, and output directory setup.
+
+### Usage and warning visibility
+
+Responses include loop count, document type used, token usage, estimated cost when the
+model is in the known-rate table, and non-fatal warnings such as failed section
+generation, failed deep reads, PDF fallback, or partial Notion append failures.
+
+### Local memory
+
+Past research is stored in local ChromaDB memory so later runs can reuse relevant
+context. Full outputs are stored as sidecar JSON files because ChromaDB metadata has
+size limits.
+
 ## Current Status
 
-This project currently has built-in text providers for:
+This project is provider-neutral for text generation. Two providers ship in the repo:
 
-- Azure OpenAI
-- OpenAI API
-- Anthropic
+- **Azure OpenAI** (`azure`)
+- **Any OpenAI-compatible endpoint** (`custom`) — OpenAI, OpenRouter, Groq, Together, DeepSeek, or a local server (Ollama, vLLM, LM Studio), selected by `CUSTOM_BASE_URL`
 
-Video frame annotation currently uses Azure vision only.
-
-The project is moving toward a more provider-neutral setup, but the current code still uses these built-in provider paths.
+Video frame annotation supports both `azure` and `custom`. Anything that isn't
+OpenAI-compatible (e.g. Anthropic's native API) can be added as a provider — see
+[guides/PROVIDERS.md](guides/PROVIDERS.md).
 
 ## Requirements
 
@@ -62,27 +113,26 @@ Choose one text provider:
 MODEL_PROVIDER=azure
 ```
 
-Supported values today:
+Supported values:
 
 | Provider | Required env vars |
 |---|---|
 | `azure` | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_NANO_DEPLOYMENT`, `AZURE_SMART_DEPLOYMENT` |
-| `openai` | `OPENAI_API_KEY`, `OPENAI_NANO_MODEL`, `OPENAI_SMART_MODEL` |
-| `anthropic` | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` |
+| `custom` | `CUSTOM_BASE_URL`, `CUSTOM_API_KEY`, `CUSTOM_PLANNING_MODEL`, `CUSTOM_WRITING_MODEL` |
 
-For video frame annotation, the current code supports:
+Each provider uses two models: a **planning** model (cheap/fast — queries, gap detection)
+and a **writing** model (stronger — synthesis, document writing). See
+[guides/PROVIDERS.md](guides/PROVIDERS.md) for model suggestions and the full list of
+OpenAI-compatible endpoints.
 
-```env
-VISION_PROVIDER=azure
-```
-
-with:
+For video frame annotation:
 
 ```env
-AZURE_VISION_DEPLOYMENT=
+VISION_PROVIDER=azure    # or: custom
 ```
 
-If `AZURE_VISION_DEPLOYMENT` is empty, the code falls back to `AZURE_SMART_DEPLOYMENT`.
+- `azure` → `AZURE_VISION_DEPLOYMENT` (falls back to `AZURE_SMART_DEPLOYMENT` if empty)
+- `custom` → `CUSTOM_VISION_MODEL` (falls back to `CUSTOM_WRITING_MODEL` if empty)
 
 ## Quick Setup
 
@@ -106,9 +156,9 @@ Claude Code:
 ```json
 {
   "mcpServers": {
-    "research-mcp": {
+    "resnyn": {
       "command": "python3",
-      "args": ["/absolute/path/to/research-mcp/server.py"]
+      "args": ["/absolute/path/to/resnyn/server.py"]
     }
   }
 }
@@ -117,9 +167,9 @@ Claude Code:
 Codex:
 
 ```toml
-[mcp_servers.research-mcp]
+[mcp_servers.resnyn]
 command = "python3"
-args = ["/absolute/path/to/research-mcp/server.py"]
+args = ["/absolute/path/to/resnyn/server.py"]
 ```
 
 ## Usage
@@ -166,9 +216,36 @@ Returns:
     "sources_count": 0,        # number of sources consulted
     "diagram_path": "...",     # absolute PNG path, or "" if no diagram
     "loops_run": 1,            # number of research iterations completed
+    "doc_type_used": "research",
+    "usage": {
+        "planning_tokens": 0,
+        "writing_tokens": 0,
+        "vision_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": None,
+        "cost_note": "..."
+    },
     "warnings": []             # non-fatal issues (failed sections, PDF fallback, etc.)
 }
 ```
+
+### `doctor`
+
+Validates local configuration before a research run.
+
+Checks:
+
+- planning and writing provider setup
+- optional vision provider setup
+- Tavily, Firecrawl, and YouTube keys
+- local memory
+- output directory
+
+### `preview_research_plan`
+
+Runs only the planner. Use it to inspect the inferred document type, initial search
+queries, video-search decision, focus areas, and rough depth estimates before running
+the full pipeline.
 
 ### `get_research_history`
 
@@ -215,6 +292,9 @@ Both are ignored by git.
 
 ## Security
 
+- **Evidence-first synthesis.** The research loop collects external evidence before
+  synthesis. Gap detection generates follow-up search queries; unresolved gaps are
+  carried into open questions instead of being silently filled by model-only facts.
 - **Untrusted web content.** Search results, scraped pages, and video transcripts are
   third-party data. Before they reach a model they are stripped of common injection
   control tokens and wrapped in `<untrusted_source>` tags, and every prompt instructs the

@@ -1,5 +1,15 @@
 # Troubleshooting
 
+## First Check
+
+Run the `doctor` MCP tool before debugging individual failures. It reports whether the
+planning provider, writing provider, optional vision provider, search keys, memory, and
+output directory are configured.
+
+If you want to test the model path without running search and document writing, run
+`preview_research_plan` first. It uses only the planning model and returns the queries
+Resnyn would run.
+
 ## Server Does Not Start
 
 Check that dependencies are installed:
@@ -25,20 +35,19 @@ AZURE_NANO_DEPLOYMENT=
 AZURE_SMART_DEPLOYMENT=
 ```
 
-For `MODEL_PROVIDER=openai`, set:
+For `MODEL_PROVIDER=custom`, set:
 
 ```env
-OPENAI_API_KEY=
-OPENAI_NANO_MODEL=
-OPENAI_SMART_MODEL=
+CUSTOM_BASE_URL=
+CUSTOM_API_KEY=
+CUSTOM_PLANNING_MODEL=
+CUSTOM_WRITING_MODEL=
 ```
 
-For `MODEL_PROVIDER=anthropic`, set:
-
-```env
-ANTHROPIC_API_KEY=
-ANTHROPIC_MODEL=
-```
+`MODEL_PROVIDER` accepts only `azure` or `custom`. Any other value fails fast with a
+message pointing to [PROVIDERS.md](./PROVIDERS.md). To use a non-OpenAI-compatible API
+(e.g. Anthropic's native API), either route it through an OpenAI-compatible gateway and
+use `custom`, or add a provider as described in PROVIDERS.md.
 
 ## Provider Errors
 

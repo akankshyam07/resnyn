@@ -62,13 +62,14 @@ After the run:
 
 Current built-in text providers are:
 
-- Azure OpenAI
-- OpenAI API
-- Anthropic
+- Azure OpenAI (`azure`)
+- Any OpenAI-compatible endpoint (`custom`) — configurable `base_url`
 
-Current vision provider selection is Azure only.
+Vision (`VISION_PROVIDER`) supports the same two values: `azure` and `custom`.
 
-Do not claim arbitrary providers work automatically. New provider APIs require adapter and config work.
+OpenAI-compatible endpoints work through `custom` with no new code. APIs that are *not*
+OpenAI-compatible (e.g. Anthropic's native API) require an adapter and config work — do
+not claim they work automatically.
 
 When adding provider support:
 

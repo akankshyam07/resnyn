@@ -4,7 +4,7 @@
 
 **Required:**
 - Python 3.11+
-- A model provider key (OpenAI, Azure OpenAI, or Anthropic — pick one)
+- A model provider: **Azure OpenAI**, or **any OpenAI-compatible endpoint** (OpenAI, OpenRouter, Groq, Together, a local Ollama/vLLM server, …)
 - [Tavily](https://tavily.com) API key — for web search
 - [Firecrawl](https://firecrawl.dev) API key — for reading web pages in full
 
@@ -32,16 +32,19 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Open `.env` and fill in the section for your chosen provider. You only need one of the three blocks below.
+Open `.env` and fill in the section for your chosen provider. You only need one of the two blocks below. The two models do different jobs: **planning** = cheap/fast (search queries, gap detection), **writing** = stronger (synthesis, document writing). See [PROVIDERS.md](./PROVIDERS.md) for model suggestions.
 
-### OpenAI (simplest path)
+### Custom — any OpenAI-compatible endpoint (simplest path)
+
+Works with OpenAI, OpenRouter, Groq, Together, DeepSeek, or a local server (Ollama, vLLM, LM Studio). Just change `CUSTOM_BASE_URL`.
 
 ```env
-MODEL_PROVIDER=openai
+MODEL_PROVIDER=custom
 
-OPENAI_API_KEY=sk-...
-OPENAI_NANO_MODEL=gpt-4.1-nano
-OPENAI_SMART_MODEL=gpt-4.1-mini
+CUSTOM_BASE_URL=https://api.openai.com/v1   # or openrouter.ai/api/v1, localhost:11434/v1, ...
+CUSTOM_API_KEY=sk-...                        # may be blank for local servers
+CUSTOM_PLANNING_MODEL=gpt-4.1-nano           # cheap/fast
+CUSTOM_WRITING_MODEL=gpt-4.1-mini            # stronger
 
 TAVILY_API_KEY=tvly-...
 FIRECRAWL_API_KEY=fc-...
@@ -55,20 +58,8 @@ MODEL_PROVIDER=azure
 AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com/
 AZURE_OPENAI_API_KEY=...
 AZURE_API_VERSION=2025-01-01-preview
-AZURE_NANO_DEPLOYMENT=gpt-4.1-nano
-AZURE_SMART_DEPLOYMENT=gpt-4.1-mini
-
-TAVILY_API_KEY=tvly-...
-FIRECRAWL_API_KEY=fc-...
-```
-
-### Anthropic
-
-```env
-MODEL_PROVIDER=anthropic
-
-ANTHROPIC_API_KEY=sk-ant-...
-ANTHROPIC_MODEL=claude-haiku-4-5-20251001
+AZURE_NANO_DEPLOYMENT=gpt-4.1-nano           # planning (cheap/fast)
+AZURE_SMART_DEPLOYMENT=gpt-4.1-mini          # writing (stronger)
 
 TAVILY_API_KEY=tvly-...
 FIRECRAWL_API_KEY=fc-...
@@ -106,7 +97,7 @@ Replace `/absolute/path/to/resnyn` with the actual path. Run `pwd` in the repo d
 ```json
 {
   "mcpServers": {
-    "research-mcp": {
+    "resnyn": {
       "command": "python3",
       "args": ["/absolute/path/to/resnyn/server.py"]
     }
@@ -119,7 +110,7 @@ Replace `/absolute/path/to/resnyn` with the actual path. Run `pwd` in the repo d
 ```json
 {
   "mcpServers": {
-    "research-mcp": {
+    "resnyn": {
       "command": "python3",
       "args": ["/absolute/path/to/resnyn/server.py"]
     }
@@ -130,7 +121,7 @@ Replace `/absolute/path/to/resnyn` with the actual path. Run `pwd` in the repo d
 **Codex** — add to your config:
 
 ```toml
-[mcp_servers.research-mcp]
+[mcp_servers.resnyn]
 command = "python3"
 args = ["/absolute/path/to/resnyn/server.py"]
 ```
@@ -142,6 +133,24 @@ Restart the client after saving.
 ## 5. Use it
 
 Once the server is running and the client is connected, ask your agent:
+
+```
+Run resnyn doctor
+```
+
+`doctor` checks provider credentials, search keys, optional vision setup, local memory,
+and the output directory before you spend tokens on a full run.
+
+You can also preview the research plan first:
+
+```
+Preview a resnyn research plan for pgvector vs Pinecone
+```
+
+`preview_research_plan` runs only the planner and returns the inferred document type,
+initial queries, video-search decision, focus areas, and rough depth estimates.
+
+Then run the full tool:
 
 ```
 Research [topic] and write a document
@@ -178,7 +187,7 @@ Output files appear in `outputs/`.
 | Architecture diagrams | Install [Graphviz](https://graphviz.org/download/) system package |
 | PDF output | Install [LibreOffice](https://www.libreoffice.org/) |
 | Notion output | `NOTION_API_KEY=...`, pass `notion_parent_id` when calling the tool |
-| Video frame annotation | `VISION_PROVIDER=azure` + `AZURE_VISION_DEPLOYMENT=...` |
+| Video frame annotation | Azure: `VISION_PROVIDER=azure` + `AZURE_VISION_DEPLOYMENT=...` · Custom: `VISION_PROVIDER=custom` + `CUSTOM_VISION_MODEL=...` |
 
 If `YOUTUBE_API_KEY` is not set, the video track is skipped silently. All other features degrade gracefully with a warning in the response.
 
@@ -191,6 +200,9 @@ After your first run:
 - a file appears in `outputs/`
 - `loops_run` is `1` (for a quick run)
 - `sources_count` is greater than `0`
+- `doc_type_used` matches the requested or inferred document type
+- `usage.total_tokens` is present
 - calling `get_research_history` returns the run
+- `warnings` is empty, or only contains expected degraded-path messages
 
 If something fails, check [TROUBLESHOOTING.md](./TROUBLESHOOTING.md).

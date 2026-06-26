@@ -9,6 +9,8 @@ The MCP server is defined in `server.py`.
 It exposes:
 
 - `research_and_write`
+- `doctor`
+- `preview_research_plan`
 - `get_research_history`
 
 `research_and_write` runs:
@@ -20,6 +22,15 @@ It exposes:
 5. document writing
 
 The MCP response includes the output path, source count, loop count, optional diagram path, and any warnings collected during synthesis or writing.
+It also includes the resolved document type and `RunUsage` token/cost metadata for
+planning, writing, and vision calls.
+
+`doctor` validates the local provider, search API, memory, and output setup without
+running a research job.
+
+`preview_research_plan` runs only the planner so callers can inspect inferred document
+type, search queries, video need, focus areas, and rough depth estimates before spending
+on a full run.
 
 ## Main Modules
 
@@ -45,6 +56,7 @@ Important types:
 - `VideoSummary`
 - `ResearchOutput`
 - `WriteResult`
+- `RunUsage`
 
 These are plain dicts at runtime, but give the codebase a shared contract.
 
@@ -55,6 +67,10 @@ tuple[str, list[str]]
 ```
 
 The first value is the output path or URL. The second value is a list of warnings.
+
+`ResearchOutput` includes `citations`, a list of claim/source mappings. The synthesizer
+validates citation URLs against the collected source list, and the writer appends a
+deterministic Citations section when citations are present.
 
 ## JSON Handling
 
@@ -77,21 +93,26 @@ Retry behavior lives in `providers/_retry.py`.
 
 Current adapters:
 
-- `providers/azure.py`
-- `providers/openai.py`
-- `providers/anthropic.py`
+- `providers/azure.py` — Azure OpenAI deployments
+- `providers/custom.py` — any OpenAI-compatible endpoint (configurable `base_url`)
 
-Provider selection currently happens in `config.py`.
+Provider selection happens in `config.py` (`MODEL_PROVIDER` = `azure` | `custom`). An
+unregistered value fails fast with a message pointing to `guides/PROVIDERS.md`.
 
 ## Research Loop
 
-`agent/executor.py` runs parallel tracks:
+`agent/executor.py` runs external-evidence tracks:
 
 - web search and deep read
-- direct model knowledge
 - video search and summarization when planned
 
-After each iteration, gap detection decides whether to continue or stop.
+After each iteration, gap detection reviews only collected external evidence. It can
+generate follow-up search queries for the next loop. If the maximum depth is reached
+with unresolved gaps, those gaps are preserved for synthesis as open questions rather
+than filled with model-only facts.
+
+Source URLs are normalized with `tools/url_safety.py` before being returned or persisted:
+credentials, query strings, and fragments are stripped from public HTTP(S) URLs.
 
 Depth limits:
 
