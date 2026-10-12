@@ -2,10 +2,8 @@
 
 ## First Check
 
-Run the `doctor` MCP tool first. It reports on search keys, memory and the output
-directory. It also still reports on the v0.1 model providers; with no model keys set
-(the intended setup), those checks show errors, which is expected. See
-[PROVIDERS.md](./PROVIDERS.md).
+Run the `doctor` MCP tool first. It reports on optional search keys, memory and the
+output directory. resnyn makes no model calls, so there are no model checks.
 
 ## Server Does Not Start
 
@@ -21,48 +19,11 @@ Check that `.env` exists:
 cp .env.example .env
 ```
 
-## Model-Backed Tools Fail With A Configuration Error
+## `research_and_write` Or `preview_research_plan` Is Missing
 
-`research_and_write` and `preview_research_plan` are v0.1 tools that call models from
-inside the server. They need model keys, which are no longer part of the setup, so
-they stop with a configuration error before any paid call. This is intended. They're
-being removed; see [PROVIDERS.md](./PROVIDERS.md) and [ROADMAP.md](../ROADMAP.md).
-
-## Provider Errors
-
-Provider errors are normalized into categories:
-
-- `auth`: check API key and permissions
-- `rate_limit`: wait or reduce usage
-- `timeout`: retry later or check network
-- `context_length`: use a model with larger context or reduce input
-- `bad_request`: check model name and request format
-- `unavailable`: provider service may be down
-
-Transient errors are retried automatically.
-
-If the run succeeds but something was degraded, check the `warnings` field in the MCP response.
-
-## Invalid Request Values
-
-`server.py` validates these inputs before running research:
-
-- `depth`: `quick`, `deep`, or `exhaustive`
-- `output_format`: `md`, `docx`, or `pdf`
-- `output_destination`: `file` or `notion`
-- `doc_type`: `research`, `prd`, `architecture`, `security`, `frontend_spec`, or `feature_ticket`
-
-Notion is an output destination, not an output format.
-
-## Invalid JSON From Model
-
-Planner, gap detection, synthesis, and video summary all expect JSON from model calls.
-
-If JSON parsing fails:
-
-- check provider quality for structured output
-- use a stronger model for the role
-- inspect logs for the failing phase
+These v0.1 tools called models from inside the server and were removed in roadmap
+phase 1. Their research loop returns as the `iterative` playbook in phase 3; see
+[ROADMAP.md](../ROADMAP.md).
 
 ## Search Or Deep Read Fails
 
@@ -83,7 +44,7 @@ Check:
 YOUTUBE_API_KEY=
 ```
 
-Some videos have transcripts disabled. Those videos cannot be summarized through transcript-based flow.
+Some videos have transcripts disabled. Fetching those raises a `RuntimeError`.
 
 ## Video Frame Extraction Fails
 
@@ -91,7 +52,7 @@ Install `ffmpeg`.
 
 Also make sure `yt-dlp` is installed from `requirements.txt`.
 
-Frame extraction failure should not prevent transcript summarization.
+Frame extraction failure should not prevent transcript fetching.
 
 ## Diagram Fails
 

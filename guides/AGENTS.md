@@ -34,7 +34,7 @@ pytest
 Run static compile check:
 
 ```bash
-python3 -m py_compile server.py config.py agent/*.py tools/*.py memory/*.py providers/*.py templates/*.py
+python3 -m py_compile server.py config.py agent/*.py tools/*.py memory/*.py templates/*.py
 ```
 
 Check installed dependencies:
@@ -45,38 +45,26 @@ python3 -m pip check
 
 ## Safe E2E Test
 
-Use a quick, low-cost MCP run:
+The server makes no model or paid calls on its own. From an MCP client:
 
-- `depth="quick"`
-- `output_format="md"`
-- `output_destination="file"`
-
-After the run:
-
-- confirm output file exists
-- confirm `loops_run == 1`
-- confirm `sources_count > 0`
+- call `doctor` and confirm `ready` is true
 - call `get_research_history`
 
 ## No Model Calls
 
-resnyn is being rebuilt so that it makes no model calls and needs no model API keys;
-the host agent does the reasoning (see `ROADMAP.md`).
+resnyn makes no model calls and needs no model API keys; the host agent does the
+reasoning (see `ROADMAP.md`).
 
-- Do not add model providers, model API keys, or new server-side LLM calls.
+- Do not add model providers, model API keys, or server-side LLM calls.
 - Do not add model keys to `.env.example`.
-- The existing `providers/` package and model-backed tools are legacy and are removed
-  in roadmap phase 1.
 
 The `docs/` folder is reserved for GitHub Pages assets. Do not put project manuals there.
 
 ## Debugging Flow
 
-For a failed research run:
+For a failing tool or module:
 
-1. Check env vars and provider selection.
-2. Check provider error category.
-3. Check Tavily/Firecrawl/YouTube failures.
-4. Check JSON parsing failures from planner, executor, or synthesizer.
-5. Check output writer warnings, especially PDF fallback.
-6. Check memory write/read behavior.
+1. Run `doctor` and check which optional keys are set.
+2. Check Tavily/Firecrawl/YouTube failures.
+3. Check document renderer warnings, especially PDF fallback.
+4. Check memory read behavior.

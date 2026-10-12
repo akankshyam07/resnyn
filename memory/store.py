@@ -10,8 +10,81 @@ import chromadb
 
 import config
 from agent.schemas import ResearchOutput
+from tools.url_safety import safe_source_url
 
 logger = logging.getLogger(__name__)
+
+_LIST_FIELDS = {
+    "target_users", "existing_solutions", "key_components",
+    "external_dependencies", "open_questions", "visual_insights", "sources", "citations",
+}
+_STR_FIELDS = {"summary", "problem_statement", "technical_approach", "model_knowledge"}
+
+_VALID_DIAGRAM_TYPES = {"architecture", "flow", "component_tree", "concept_map", "sequence"}
+
+
+def _validate_output(data: dict) -> ResearchOutput:
+    """Check required keys; coerce bad shapes to safe defaults rather than crashing."""
+    required = _LIST_FIELDS | _STR_FIELDS | {"diagram_needed", "diagram_type", "diagram_path"}
+    # citations was added later — tolerate older sidecars without it
+    missing = (required - {"citations"}) - data.keys()
+    if missing:
+        raise ValueError(f"ResearchOutput missing keys: {missing}")
+    if "citations" not in data:
+        data["citations"] = []
+
+    # Coerce null list/str fields
+    for field in _LIST_FIELDS:
+        if data[field] is None:
+            data[field] = []
+    for field in _STR_FIELDS:
+        if data[field] is None:
+            data[field] = ""
+
+    # diagram_type: must be one of the allowed values or None
+    if data["diagram_type"] is not None and data["diagram_type"] not in _VALID_DIAGRAM_TYPES:
+        logger.warning(
+            "ResearchMemory: unknown diagram_type %r, disabling diagram", data["diagram_type"]
+        )
+        data["diagram_type"] = None
+        data["diagram_needed"] = False
+
+    # existing_solutions: each item must be a dict with the expected string keys
+    coerced: list[dict] = []
+    for item in data["existing_solutions"]:
+        if isinstance(item, dict):
+            coerced.append({
+                "name": str(item.get("name", "")),
+                "what_it_does": str(item.get("what_it_does", "")),
+                "gaps": str(item.get("gaps", "")),
+            })
+        else:
+            logger.warning("ResearchMemory: skipping malformed existing_solutions item: %r", item)
+    data["existing_solutions"] = coerced
+
+    # sources: must be a list of non-empty strings
+    data["sources"] = [safe_source_url(str(s)) for s in data["sources"] if s]
+
+    # citations: each item must have claim, source_url, source_title as strings.
+    # Drop any citation whose source_url is not in the validated sources list.
+    valid_sources: set[str] = set(data["sources"])
+    clean_citations: list[dict] = []
+    for item in data.get("citations", []):
+        if not isinstance(item, dict):
+            logger.warning("ResearchMemory: skipping malformed citation: %r", item)
+            continue
+        url = safe_source_url(str(item.get("source_url", "")).strip())
+        claim = str(item.get("claim", "")).strip()
+        title = str(item.get("source_title", "")).strip()
+        if not claim or not url:
+            continue
+        if url not in valid_sources:
+            logger.warning("ResearchMemory: citation URL not in sources, dropping: %r", url)
+            continue
+        clean_citations.append({"claim": claim, "source_url": url, "source_title": title})
+    data["citations"] = clean_citations
+
+    return data
 
 
 class ResearchMemory:
@@ -87,9 +160,7 @@ class ResearchMemory:
             )
 
             # Re-validate each sidecar before trusting it. A malformed or tampered file on
-            # disk must not feed a bad-shaped output into the planner downstream.
-            from agent.synthesizer import _validate_output
-
+            # disk must not hand a bad-shaped output to the caller.
             outputs: list[ResearchOutput] = []
             for doc_id in results["ids"][0]:
                 sidecar_path = os.path.join(config.MEMORY_DIR, f"{doc_id}.json")

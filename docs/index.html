@@ -129,10 +129,10 @@
           <p class="kicker">Where the code is today</p>
           <h2 id="today-h">An audit of v0.1.</h2>
           <p class="section-lede">
-            The current code is a fixed pipeline behind one tool, <code>research_and_write</code>.
-            It calls a planning model and a writing model from inside the server, which means a
-            second bill on top of your agent. Model keys have been removed from the setup;
-            removing the model code is phase 1.
+            v0.1 was a fixed pipeline behind one tool, <code>research_and_write</code>, that
+            called a planning model and a writing model from inside the server: a second bill on
+            top of your agent. Phase 1 removed that tool and all the model code; the server now
+            makes no model calls.
           </p>
 
           <div class="two-col">
@@ -146,7 +146,7 @@
               </ul>
             </div>
             <div class="panel panel-muted">
-              <h3>Why it needs rebuilding</h3>
+              <h3>Why it needed rebuilding</h3>
               <ul class="crosses">
                 <li>Duplicates the agent calling it, with its own model keys and bill.</li>
                 <li>Records nothing: queries, pages and intermediate steps are discarded.</li>
@@ -231,11 +231,11 @@
                 <p>Audit the code, rewrite the README and this site, remove model keys from the setup, tag v0.1.</p>
               </div>
             </li>
-            <li>
+            <li class="is-active">
               <span class="phase-n">1</span>
               <div>
-                <h3>Remove server-side models</h3>
-                <p>Delete the providers, planner, synthesizer and cost table. Retire <code>research_and_write</code>. Move to a <code>src/</code> layout with a light core and optional extras.</p>
+                <h3>Remove server-side models <span class="tag tag-active">in progress</span></h3>
+                <p>Done: providers, planner, synthesizer and cost table deleted; <code>research_and_write</code> and <code>preview_research_plan</code> retired. Next: a <code>src/</code> layout with a light core and optional extras.</p>
               </div>
             </li>
             <li>
@@ -282,10 +282,9 @@
           <p class="kicker">Connect</p>
           <h2 id="start-h">Add it to Claude Code or Codex.</h2>
           <p class="section-lede">
-            resnyn needs no model API keys. The current server still contains the v0.1 tools,
-            and its main tool won&rsquo;t run without model keys (which are no longer in the setup),
-            so for now this is mostly useful for development. The harness tools arrive in phases 1
-            and 2.
+            resnyn needs no model API keys. For now the server exposes only <code>doctor</code> and
+            <code>get_research_history</code>, so it is mostly useful for development. The research
+            harness tools arrive in phase 2.
           </p>
 
           <div class="two-col two-col-code">

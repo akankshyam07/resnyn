@@ -5,11 +5,10 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "resnyn"
 version = "0.1.0"
-description = "Provider-agnostic MCP server that autonomously researches topics and produces structured documents"
+description = "Keyless MCP research harness for host agents such as Claude Code and Codex"
 requires-python = ">=3.11"
 dependencies = [
     "fastmcp>=2.0.0",
-    "openai>=1.40.0",
     "tavily-python>=0.3.0",
     "firecrawl-py>=1.0.0",
     "google-api-python-client>=2.100.0",
@@ -28,7 +27,7 @@ dependencies = [
 py-modules = ["server", "config"]
 
 [tool.setuptools.packages.find]
-include = ["agent*", "memory*", "providers*", "tools*", "templates*"]
+include = ["agent*", "memory*", "tools*", "templates*"]
 
 [project.optional-dependencies]
 dev = [

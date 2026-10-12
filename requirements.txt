@@ -1,9 +1,6 @@
 # MCP
 fastmcp>=2.0.0
 
-# Model providers — the openai SDK powers both Azure and any OpenAI-compatible endpoint
-openai>=1.40.0
-
 # Search
 tavily-python>=0.3.0
 firecrawl-py>=1.0.0

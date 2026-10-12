@@ -1,7 +1,6 @@
-"""Document writer — generates sections via LLM and writes docx / md / pdf / Notion."""
+"""Document renderer — writes host-written sections to docx / md / pdf / Notion. No model calls."""
 
 import asyncio
-import importlib
 import logging
 import os
 import re
@@ -9,19 +8,9 @@ import subprocess
 import time
 
 import config
-from agent.schemas import ResearchOutput
+from agent.schemas import Citation, Section
 
 logger = logging.getLogger(__name__)
-
-_TEMPLATE_MODULE_MAP = {
-    "research":      "templates.research",
-    "prd":           "templates.prd",
-    "architecture":  "templates.architecture",
-    "security":      "templates.security",
-    "frontend_spec": "templates.frontend_spec",
-    "feature_ticket":"templates.feature_ticket",
-}
-
 
 # ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -30,8 +19,6 @@ def _topic_slug(topic: str) -> str:
     return slug[:40].strip("_")
 
 
-_FALLBACK_DOC_TYPE = "research"
-
 # Notion page IDs are 32 hex chars, optionally hyphenated into UUID form.
 _NOTION_ID_RE = re.compile(
     r"^[0-9a-fA-F]{32}$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
@@ -39,79 +26,19 @@ _NOTION_ID_RE = re.compile(
 )
 
 
-def _get_sections(doc_type: str) -> list[dict]:
-    module_path = _TEMPLATE_MODULE_MAP.get(doc_type)
-    if not module_path:
-        # Guard the fallback too: a misconfigured DEFAULT_DOC_TYPE must not raise a raw
-        # KeyError. importlib only ever receives a value from this hardcoded map.
-        fallback = config.DEFAULT_DOC_TYPE if config.DEFAULT_DOC_TYPE in _TEMPLATE_MODULE_MAP else _FALLBACK_DOC_TYPE
-        logger.warning(
-            "write_document: unknown doc_type %r, falling back to %r", doc_type, fallback,
-        )
-        module_path = _TEMPLATE_MODULE_MAP[fallback]
-    module = importlib.import_module(module_path)
-    return module.SECTIONS
-
-
-def _build_context(fields: list[str], output: ResearchOutput) -> str:
-    """Assemble relevant ResearchOutput fields into a context string for the LLM."""
-    parts: list[str] = []
-    for field in fields:
-        val = output.get(field)
-        if val is None:
-            continue
-        if isinstance(val, list):
-            if not val:
-                continue
-            if isinstance(val[0], dict):
-                serialised = "\n".join(
-                    f"- {item.get('name', '')}: {item.get('what_it_does', '')} "
-                    f"(gaps: {item.get('gaps', '')})"
-                    for item in val
-                )
-            else:
-                serialised = "\n".join(f"- {item}" for item in val)
-            parts.append(f"{field}:\n{serialised}")
-        elif isinstance(val, str) and val.strip():
-            truncated = val[:4000] + " [truncated]" if len(val) > 4000 else val
-            parts.append(f"{field}:\n{truncated}")
-    return "\n\n".join(parts)
-
-
-# ── section generation (parallel) ─────────────────────────────────────────────
-
-async def _generate_all_sections(
-    sections: list[dict],
-    output: ResearchOutput,
-    diagram_path: str,
-) -> tuple[list[dict], list[str]]:
-    """Generate all section contents in parallel. Returns (sections_content, warnings)."""
-    from agent.executor import _run_usage
-    u = _run_usage.get()
-    smart = config.get_smart_provider()
-
-    async def _gen(section: dict) -> dict:
-        context = _build_context(section["fields"], output)
-        if diagram_path and section["name"].lower() in ("system overview", "overview", "executive summary"):
-            context += f"\n\nDiagram: {diagram_path}"
-        content = await asyncio.to_thread(
-            smart.synthesize, section["instruction"], context, usage=u, role="writing"
-        )
-        return {"name": section["name"], "content": content.strip()}
-
-    raw = await asyncio.gather(*[_gen(s) for s in sections], return_exceptions=True)
-    out: list[dict] = []
-    warnings: list[str] = []
-    for section, result in zip(sections, raw):
-        if isinstance(result, Exception):
-            # Log full detail server-side; return only a generic message to the caller so
-            # internal paths / config detail aren't leaked through warnings.
-            logger.error("write_document: section %r failed: %s", section["name"], result)
-            out.append({"name": section["name"], "content": "[Section generation failed]"})
-            warnings.append(f"Section '{section['name']}' failed to generate (see server logs)")
-        else:
-            out.append(result)
-    return out, warnings
+def _validate_sections(sections: list[Section]) -> list[Section]:
+    """Reject anything that isn't a non-empty list of {name, content} string pairs."""
+    if not sections:
+        raise ValueError("sections must be a non-empty list of {name, content} objects")
+    clean: list[Section] = []
+    for i, s in enumerate(sections):
+        if not isinstance(s, dict):
+            raise ValueError(f"sections[{i}] must be an object with 'name' and 'content'")
+        name, content = s.get("name"), s.get("content")
+        if not isinstance(name, str) or not name.strip() or not isinstance(content, str):
+            raise ValueError(f"sections[{i}] needs a non-empty string 'name' and a string 'content'")
+        clean.append({"name": name.strip(), "content": content})
+    return clean
 
 
 # ── format writers ────────────────────────────────────────────────────────────
@@ -262,46 +189,36 @@ def _write_notion(
 # ── public interface ──────────────────────────────────────────────────────────
 
 async def write_document_async(
-    output: ResearchOutput,
+    sections: list[Section],
     topic: str,
     doc_type: str | None = None,
     output_format: str | None = None,
     output_destination: str | None = None,
     notion_parent_id: str | None = None,
+    citations: list[Citation] | None = None,
+    diagram_path: str = "",
 ) -> tuple[str, list[str]]:
     """
     Async entry point — use from FastMCP or any async context.
 
+    Renders the given sections in order; nothing is generated. doc_type only labels the
+    output filename. citations, if given, become a final deterministic "Citations"
+    section. diagram_path, if it exists, is embedded in the first docx/pdf section.
+
     Returns (output_path_or_url, warnings).
-    warnings is a list of non-fatal issues encountered during document generation
-    (failed sections, PDF-to-docx fallback, partial Notion writes, etc.).
+    warnings is a list of non-fatal issues (PDF-to-docx fallback, partial Notion writes).
     """
+    sections_content = _validate_sections(sections)
     doc_type = doc_type or config.DEFAULT_DOC_TYPE
     output_format = output_format or config.DEFAULT_OUTPUT_FORMAT
     output_destination = output_destination or config.DEFAULT_OUTPUT_DESTINATION
     warnings: list[str] = []
 
     logger.info(
-        "write_document: topic=%r doc_type=%s format=%s destination=%s",
-        topic[:60], doc_type, output_format, output_destination,
+        "write_document: topic=%r doc_type=%s format=%s destination=%s sections=%d",
+        topic[:60], doc_type, output_format, output_destination, len(sections_content),
     )
 
-    # 1. Diagram — run in thread so the sync LLM call doesn't block the event loop
-    from tools.diagram_generator import generate as generate_diagram
-    diagram_path = await asyncio.to_thread(generate_diagram, output, topic)
-    logger.info("write_document: diagram_path=%r", diagram_path or "none")
-
-    # 2. Load template sections
-    sections = _get_sections(doc_type)
-
-    # 3. Generate all sections in parallel — collects per-section failures as warnings
-    sections_content, section_warnings = await _generate_all_sections(sections, output, diagram_path)
-    warnings.extend(section_warnings)
-    logger.info("write_document: generated %d sections (%d warnings)", len(sections_content), len(section_warnings))
-
-    # 4a. Append a deterministic claim-level citations section (never LLM-generated —
-    #     built directly from ResearchOutput.citations so it's always verifiable).
-    citations = output.get("citations", [])
     if citations:
         citation_lines = "\n".join(
             f"- {c['claim']} [{c.get('source_title') or c['source_url']}]({c['source_url']})"
@@ -309,12 +226,10 @@ async def write_document_async(
         )
         sections_content.append({"name": "Citations", "content": citation_lines})
 
-    # 5. Determine output path
     slug = _topic_slug(topic)
     output_dir = os.path.abspath(config.DEFAULT_OUTPUT_DIR)
     os.makedirs(output_dir, exist_ok=True)
 
-    # 6. Write by format / destination
     if output_destination == "notion":
         parent_id = notion_parent_id or os.getenv("NOTION_PARENT_ID", "")
         if not parent_id:
@@ -350,12 +265,14 @@ async def write_document_async(
 
 
 def write_document(
-    output: ResearchOutput,
+    sections: list[Section],
     topic: str,
     doc_type: str | None = None,
     output_format: str | None = None,
     output_destination: str | None = None,
     notion_parent_id: str | None = None,
+    citations: list[Citation] | None = None,
+    diagram_path: str = "",
 ) -> tuple[str, list[str]]:
     """
     Sync entry point for scripts.
@@ -370,5 +287,6 @@ def write_document(
         pass
 
     return asyncio.run(write_document_async(
-        output, topic, doc_type, output_format, output_destination, notion_parent_id
+        sections, topic, doc_type, output_format, output_destination, notion_parent_id,
+        citations, diagram_path,
     ))

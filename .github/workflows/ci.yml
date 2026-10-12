@@ -23,15 +23,7 @@ jobs:
 
       - name: Run tests
         env:
-          # Provide stub values so config.py can import without crashing.
           # Tests mock all external calls — no real API keys needed.
-          MODEL_PROVIDER: azure
-          AZURE_OPENAI_ENDPOINT: https://stub.openai.azure.com/
-          AZURE_OPENAI_API_KEY: stub
-          AZURE_API_VERSION: 2025-01-01-preview
-          AZURE_NANO_DEPLOYMENT: gpt-4.1-nano
-          AZURE_SMART_DEPLOYMENT: gpt-4.1-mini
-          AZURE_VISION_DEPLOYMENT: gpt-4-vision
           TAVILY_API_KEY: stub
           FIRECRAWL_API_KEY: stub
         run: pytest tests/ -q

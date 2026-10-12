@@ -1,61 +1,53 @@
-"""Tests for tools/write_document.py — output safety and fallback behavior."""
+"""Tests for tools/write_document.py — rendering, input validation and fallback behavior."""
 
-import asyncio
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
-_MINIMAL_OUTPUT = {
-    "summary": "Test summary",
-    "problem_statement": "Test problem",
-    "target_users": ["developer"],
-    "existing_solutions": [],
-    "technical_approach": "Build it",
-    "key_components": ["component-a"],
-    "external_dependencies": ["dep-a"],
-    "open_questions": [],
-    "model_knowledge": "",
-    "visual_insights": [],
-    "diagram_needed": False,
-    "diagram_type": None,
-    "diagram_path": None,
-    "sources": ["http://example.com"],
-    "citations": [],
-}
+_SECTIONS = [{"name": "Overview", "content": "Host-written content."}]
 
 
-# ── section failure surfaced as warning ───────────────────────────────────────
+# ── section validation ────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("sections", [
+    [],
+    ["not a dict"],
+    [{"name": "", "content": "x"}],
+    [{"name": "Intro"}],
+    [{"name": "Intro", "content": None}],
+])
+def test_validate_sections_rejects_malformed_input(sections):
+    from tools.write_document import _validate_sections
+
+    with pytest.raises(ValueError, match="sections"):
+        _validate_sections(sections)
+
 
 @pytest.mark.asyncio
-async def test_section_failure_collected_as_warning(tmp_path):
-    """A failed section must appear in warnings, not silently become only placeholder text."""
-    call_count = 0
-
-    def _synthesize(instruction, context, **kwargs):
-        nonlocal call_count
-        call_count += 1
-        if call_count == 1:
-            raise RuntimeError("LLM quota exceeded")
-        return "Section content"
-
-    mock_smart = MagicMock()
-    mock_smart.synthesize.side_effect = _synthesize
-
-    sections = [
-        {"name": "Intro", "instruction": "Write intro", "fields": ["summary"]},
-        {"name": "Details", "instruction": "Write details", "fields": ["technical_approach"]},
-    ]
-
+async def test_renders_given_sections_and_citations_verbatim(tmp_path):
+    """Sections are written as given, in order, with a deterministic Citations section."""
     with patch("tools.write_document.config") as mock_config:
-        mock_config.get_smart_provider.return_value = mock_smart
-        mock_config.DEFAULT_DOC_TYPE = "research"
-        from tools.write_document import _generate_all_sections
-        contents, warnings = await _generate_all_sections(sections, _MINIMAL_OUTPUT, "")
+        mock_config.DEFAULT_OUTPUT_DIR = str(tmp_path)
+        from tools.write_document import write_document_async
+        path, warnings = await write_document_async(
+            [{"name": "Intro", "content": "First."}, {"name": "Findings", "content": "Second."}],
+            "test topic",
+            doc_type="research",
+            output_format="md",
+            output_destination="file",
+            citations=[{
+                "claim": "Claim A",
+                "source_url": "https://example.com/a",
+                "source_title": "Page A",
+            }],
+        )
 
-    assert len(warnings) == 1
-    assert "Intro" in warnings[0]
-    assert contents[0]["content"] == "[Section generation failed]"
-    assert contents[1]["content"] == "Section content"
+    assert path.endswith("test_topic_research.md")
+    assert warnings == []
+    content = open(path).read()
+    assert content.index("## Intro") < content.index("## Findings") < content.index("## Citations")
+    assert "First." in content and "Second." in content
+    assert "- Claim A [Page A](https://example.com/a)" in content
 
 
 # ── PDF fallback ──────────────────────────────────────────────────────────────
@@ -63,36 +55,20 @@ async def test_section_failure_collected_as_warning(tmp_path):
 @pytest.mark.asyncio
 async def test_pdf_failure_falls_back_to_docx_with_warning(tmp_path):
     """When PDF conversion fails, the function writes a docx and surfaces a warning."""
-    mock_smart = MagicMock()
-    mock_smart.synthesize.return_value = "section content"
-
-    sections = [{"name": "Overview", "instruction": "Write overview", "fields": ["summary"]}]
-
     with (
         patch("tools.write_document.config") as mock_config,
-        patch("tools.write_document._get_sections", return_value=sections),
         patch("tools.write_document._write_pdf", side_effect=RuntimeError("LibreOffice not installed")),
         patch("tools.write_document._write_docx"),
-        patch("tools.write_document.asyncio.to_thread", side_effect=lambda fn, *a, **k: asyncio.coroutine(lambda: fn(*a, **k))()),
     ):
-        mock_config.get_smart_provider.return_value = mock_smart
-        mock_config.DEFAULT_DOC_TYPE = "research"
-        mock_config.DEFAULT_OUTPUT_FORMAT = "pdf"
-        mock_config.DEFAULT_OUTPUT_DESTINATION = "file"
         mock_config.DEFAULT_OUTPUT_DIR = str(tmp_path)
 
         from tools.write_document import write_document_async
-        with patch("tools.write_document._generate_all_sections",
-                   new=AsyncMock(return_value=(
-                       [{"name": "Overview", "content": "content"}], []
-                   ))):
-            with patch("tools.write_document.asyncio.to_thread", new=AsyncMock(return_value="")):
-                path, warnings = await write_document_async(
-                    _MINIMAL_OUTPUT, "test topic",
-                    doc_type="research",
-                    output_format="pdf",
-                    output_destination="file",
-                )
+        path, warnings = await write_document_async(
+            _SECTIONS, "test topic",
+            doc_type="research",
+            output_format="pdf",
+            output_destination="file",
+        )
 
     assert path.endswith(".docx")
     assert any("PDF" in w or "docx" in w for w in warnings)

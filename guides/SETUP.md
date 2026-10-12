@@ -4,9 +4,8 @@ resnyn runs as a local MCP server next to Claude Code, Codex or another MCP clie
 It **needs no model API keys**: the agent you connect it to does the reasoning on its
 own plan. See [ROADMAP.md](../ROADMAP.md) for the design.
 
-> The v0.1 code still includes model-backed tools (`research_and_write`,
-> `preview_research_plan`). They're being removed and won't run without model keys,
-> which are no longer part of the setup. The harness tools arrive in phases 1 and 2.
+> The server currently exposes `doctor` and `get_research_history`. The model-backed
+> v0.1 tools were removed in phase 1; the research harness tools arrive in phase 2.
 
 ## Requirements
 

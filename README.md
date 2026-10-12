@@ -14,11 +14,10 @@ the agent's own plan, and resnyn adds nothing to your bill.
 - Website: <https://akankshyam07.github.io/resnyn/>
 - Plan: [ROADMAP.md](ROADMAP.md)
 
-> **Status: being rebuilt.** The code in this repository is still the v0.1 pipeline,
-> which calls models from inside the server (see [below](#what-the-current-code-does)).
-> The design in this README is the target, and [ROADMAP.md](ROADMAP.md) describes
-> the phases to get there. Model-provider keys have been removed from `.env.example`
-> and the setup docs; don't add them back.
+> **Status: being rebuilt.** Server-side models are gone (phase 1): the code makes no
+> model calls. The research tools in this README are the target, and
+> [ROADMAP.md](ROADMAP.md) describes the phases to get there. Don't add model-provider
+> keys back.
 
 ---
 
@@ -64,22 +63,22 @@ the agent's own plan, and resnyn adds nothing to your bill.
 
 ## What the current code does
 
-The v0.1 code is a fixed pipeline behind one MCP tool, `research_and_write`. It calls
-a planning model and a writing model **from inside the server** through Azure OpenAI or
-an OpenAI-compatible endpoint, and uses Tavily and Firecrawl for search. That means a
-second, separate bill on top of your agent. Removing it is
-[phase 1](ROADMAP.md#phase-1-remove-server-side-models) of the roadmap.
+v0.1 was a fixed pipeline behind one MCP tool, `research_and_write`, that called a
+planning model and a writing model **from inside the server**. Phase 1 removed it, along
+with the model providers, planner, research loop, synthesizer and cost tracking. The
+server now exposes only tools that need no model:
 
-| Tool (v0.1) | Needs model keys | Status |
-|---|---|---|
-| `research_and_write` | yes | to be retired; becomes the `iterative` playbook |
-| `preview_research_plan` | yes | to be retired |
-| `doctor` | no | kept; model checks removed |
-| `get_research_history` | no | kept; moves onto run directories |
+| Tool | Status |
+|---|---|
+| `doctor` | checks optional search keys, memory and the output directory |
+| `get_research_history` | lists past v0.1 runs from memory; moves onto run directories later |
 
-Since `.env.example` no longer has model keys, the two model-backed tools fail with a
-clear configuration error instead of calling a paid API. Nothing is billed unless you
-add keys to your own local `.env`, which is git-ignored.
+`research_and_write` and `preview_research_plan` are gone; their research loop returns
+as the `iterative` playbook in phase 3. The remaining modules make no model calls:
+search and deep-read wrappers (Tavily, Firecrawl), a YouTube transcript fetcher, a
+diagram renderer for host-written component maps, and a document renderer that writes
+host-written sections to Markdown, DOCX, PDF or Notion. They aren't exposed as MCP
+tools yet.
 
 Worth carrying forward from v0.1:
 
@@ -88,9 +87,9 @@ Worth carrying forward from v0.1:
 - third-party text is sanitised and fenced in `<untrusted_source>` tags
 - the test suite mocks every external call
 
-Why it needs rebuilding, in short: it duplicates the agent calling it, records nothing
-about a run, checks citations by URL rather than content, has one hard-wired strategy,
-truncates evidence to a few hundred characters, depends on paid sources, and has no way
+Why it needed rebuilding, in short: it duplicated the agent calling it, recorded nothing
+about a run, checked citations by URL rather than content, had one hard-wired strategy,
+truncated evidence to a few hundred characters, depended on paid sources, and had no way
 to evaluate changes. The full audit is in
 [ROADMAP.md](ROADMAP.md#2-why-it-feels-out-of-date).
 
@@ -98,8 +97,8 @@ to evaluate changes. The full audit is in
 
 | Phase | Goal |
 |---|---|
-| 0 | Honest baseline: audit, this README, new site, model keys removed *(in progress)* |
-| 1 | Remove server-side models, `src/` layout, light core with optional extras |
+| 0 | Honest baseline: audit, this README, new site, model keys removed |
+| 1 | Remove server-side models *(done)*; `src/` layout, light core with optional extras |
 | 2 | Run directories, evidence ledger, quote checks, free sources, offline replay |
 | 3 | Playbooks as MCP prompts, a Claude Code skill and Codex `AGENTS.md` guidance |
 | 4 | Claim-linked reports (MD / JSON core, DOCX / Notion extras), `resnyn` CLI |
@@ -116,8 +115,8 @@ pytest          # every external call is mocked; no keys needed
 ruff check .
 ```
 
-Connecting the server to an MCP client (works today, though the main tool needs the
-model keys we've removed):
+Connecting the server to an MCP client (today it exposes only `doctor` and
+`get_research_history`):
 
 ```json
 {
@@ -139,12 +138,11 @@ Current layout (phase 1 moves this under `src/resnyn/`):
 
 ```
 server.py        MCP tools
-config.py        env loading (model factories to be removed)
-agent/           planner, research loop, synthesizer, sanitising, schemas
-providers/       server-side model providers (to be removed)
-tools/           search, deep read, video, diagrams, document writer, URL safety
-templates/       section definitions per doc type
-memory/          ChromaDB store and preferences
+config.py        env loading (no model keys)
+agent/           untrusted-content sanitising, schemas
+tools/           search, deep read, video transcripts, diagram and document renderers, URL safety
+templates/       v0.1 section definitions per doc type (not used by the renderer)
+memory/          ChromaDB store of past runs
 tests/           pytest suite
 docs/            GitHub Pages site
 guides/          setup, development, troubleshooting, agent notes
