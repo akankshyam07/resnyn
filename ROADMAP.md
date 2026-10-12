@@ -1,0 +1,243 @@
+# Resnyn Roadmap: from document generator to research harness
+
+This is the plan for turning resnyn from a "research a topic and write a doc" MCP tool
+into a **research harness that runs alongside the coding agent you already use**:
+Claude Code, Codex, or any other MCP client.
+
+The main design decision: **resnyn makes no model calls and needs no model API keys.**
+The host agent does the thinking: planning, reading, judging, writing. resnyn gives it
+research tools that don't need keys, keeps the evidence ledger, records every run, and
+renders reports. Your model usage stays on the subscription or plan you already pay for
+in the host agent, and resnyn adds no separate billing.
+
+The plan starts with an honest audit of the current code, then sets out the target
+design and a phased migration.
+
+---
+
+## 1. Where the project is today
+
+The current pipeline (`server.py` → `agent/executor.py` → `agent/synthesizer.py` →
+`tools/write_document.py`) is a fixed sequence that calls models **from inside the
+server**:
+
+```
+prompt ─► planner (server-side model call) ─► loop × {1,3,5}:
+              Tavily search ─► Firecrawl top-3..6 ─► gap check (server-side model call)
+          ─► synthesizer (server-side model call)
+          ─► one server-side model call per template section
+          ─► docx / md / pdf / Notion  (+ ChromaDB memory save)
+```
+
+So a single tool call from Claude Code makes a second, separately billed set of model
+calls through Azure OpenAI or an OpenAI-compatible endpoint, plus paid Tavily and
+Firecrawl calls. The host agent, which is a capable model, just waits for the result.
+
+Some ideas here are worth keeping: evidence-first behaviour, untrusted-content wrapping,
+unresolved gaps carried into open questions, dropping citations to URLs that were never
+retrieved, and a test suite that mocks every external call.
+
+## 2. Why it feels out of date
+
+| # | Problem | Where it shows up |
+|---|---|---|
+| 1 | **It duplicates the host agent.** It runs its own planner and writer models behind an MCP tool, when the agent calling the tool is already a strong model. That means a second set of API keys, a second bill, and a black box the host can't steer. | `providers/`, `config.py`, `agent/planner.py`, `agent/synthesizer.py` |
+| 2 | **It is a document generator, not a research tool.** Five of six templates are product artifacts (PRD, architecture, security, frontend spec, feature ticket), and even `research` runs use a product-shaped schema (`target_users`, `technical_approach`, `key_components`). | `agent/schemas.py::ResearchOutput`, `templates/` |
+| 3 | **Nothing is recorded.** A run returns a document and a summary. Queries, fetched pages, intermediate gap analyses and prompts are lost, so runs can't be inspected, replayed, compared or evaluated. | transient `RawBundle` in `agent/executor.py` |
+| 4 | **Citations are checked for existence, not support.** A citation survives if its URL is in the source list. There are no quoted spans and nothing checks that the page says the claim. | `agent/synthesizer.py::_validate_output` |
+| 5 | **One hard-wired strategy.** Fixed loop counts (1/3/5), a fixed deep-read score threshold, and no way to try a different approach or compare two. | `_DEPTH_LIMITS`, `_HIGH_SCORE_THRESHOLD` |
+| 6 | **2024-era model plumbing.** `gpt-4.1-nano` / `gpt-4o` defaults, a hand-maintained cost table, JSON obtained by asking for "ONLY valid JSON" and retrying. Under the new design all of this is deleted rather than updated. | `.env.example` (old), `agent/schemas.py::_COST_PER_1M`, `agent/json_utils.py` |
+| 7 | **Small-context truncation.** Evidence is cut to 300–1500 characters, silently, so you can't tell what was actually read. | `executor.py::_bundle_snapshot`, `synthesizer.py::_build_user_prompt` |
+| 8 | **Paid sources only.** Search needs Tavily and reading needs Firecrawl. There are no free scholarly APIs, no plain HTTP fetch, and no local files. | `tools/web_search.py`, `tools/deep_read.py` |
+| 9 | **No evaluation.** Nothing tells you whether a change made research better or worse. | — |
+| 10 | **Heavy dependencies and awkward packaging.** ChromaDB, yt-dlp, Graphviz, Notion, python-docx and LibreOffice are all needed for a basic run; top-level modules named `config` and `server` get installed into site-packages; a `nest_asyncio` patch works around sync code. | `pyproject.toml`, `executor.run` |
+| 11 | **Marketing ahead of the code.** The old site listed roadmap items with no plan behind them, and quoted fixed per-run costs. | `docs/` (old) |
+
+## 3. Design principles
+
+1. **Host agent is the model.** resnyn never calls an LLM and never asks for an LLM API
+   key. Anything that needs judgement (choosing queries, deciding a source is relevant,
+   judging whether a passage supports a claim, writing prose) is done by the host agent
+   through tool calls.
+2. **Free by default.** Built-in sources use free endpoints that need no key (plain HTTP
+   fetch, arXiv, OpenAlex, Crossref, Semantic Scholar's public tier, local files) or
+   evidence the host agent got with its own web tools. Paid search APIs are optional
+   plug-ins and stay off unless you configure them.
+3. **Every run is an artifact.** A run directory holds the question, the playbook used,
+   every source and passage, every claim with its evidence, the full tool-call trace,
+   and the report.
+4. **Claims are grounded in passages.** The unit of evidence is a quoted span with a
+   document id and offsets. Claims link to passages; resnyn checks deterministically
+   that the quote really occurs in the stored source, and the host records its own
+   support verdict.
+5. **Strategies are playbooks, not code paths.** A research approach (iterative
+   gap-filling, breadth-first survey, fact-check, literature review) is a short
+   instruction document the host agent follows, shipped as MCP prompts, Claude Code
+   skills and an `AGENTS.md` section for Codex. Playbooks can be swapped and compared.
+6. **Measurable.** An eval runner drives the host agent in headless mode over task sets
+   and scores runs from their ledgers.
+7. **Light core.** `pip install resnyn` gives the MCP server, ledger, free sources and
+   Markdown/JSON reports. DOCX, Notion, paid search and vector memory are extras.
+
+## 4. Target architecture
+
+```
+                ┌───────────────────────────────────────────┐
+                │ Host agent: Claude Code / Codex / any MCP │
+                │ plans · reads · judges · writes           │
+                │ (its own model, its own billing)          │
+                └──────────────┬────────────────────────────┘
+                               │ MCP tool calls (no model calls back)
+                ┌──────────────▼────────────────────────────┐
+                │ resnyn MCP server                          │
+                │  runs      start_run · get_run · finish_run│
+                │  sources   search_* · fetch · add_source   │
+                │  evidence  find_passages · add_claim       │
+                │            check_quotes · record_verdict   │
+                │  reports   render_report                   │
+                │  prompts   playbooks (iterative, survey…)  │
+                └──────────────┬────────────────────────────┘
+                               ▼
+                 runs/<id>/  manifest · trace · evidence · report
+```
+
+```
+src/resnyn/
+  core/
+    run.py          # Run, RunDirectory: manifest, trace, artifacts
+    trace.py        # append-only JSONL log of every tool call and result
+    cache.py        # content-addressed cache for search + fetch (offline replay)
+  evidence/
+    document.py     # Document: id, url, title, fetched_at, text, content hash
+    passage.py      # Passage: doc_id, start, end, text (the citation unit)
+    ledger.py       # docs, passages, claims, claim↔passage links, verdicts
+    quotes.py       # deterministic quote checks (exact + normalised match)
+  sources/
+    base.py         # SearchBackend / Fetcher protocols
+    fetch_http.py   # httpx + readability, robots-aware, no key
+    arxiv.py  openalex.py  crossref.py  semantic_scholar.py   # free scholarly APIs
+    local.py        # folders of PDF / Markdown / text
+    host.py         # add_source: content the host fetched with its own tools
+    extras/         # optional: tavily.py, firecrawl.py, searxng.py, brave.py
+  reports/
+    schema.py       # Report: sections, claims, citations, open questions
+    render_md.py  render_json.py  extras/render_docx.py  extras/render_notion.py
+  playbooks/
+    iterative.md  survey.md  fact_check.md  literature_review.md  compare.md
+  eval/
+    tasks.py        # task sets (JSONL) + adapters for public benchmarks
+    metrics.py      # computed from ledgers: quote validity, support rate, coverage…
+    runner.py       # drives `claude -p` / `codex exec` headless over a task set
+  interfaces/
+    mcp_server.py
+    cli.py          # resnyn inspect | replay | render | eval | doctor
+```
+
+### Run directory
+
+```
+runs/2026-10-12T14-03_pgvector-vs-pinecone/
+  manifest.json      # question, playbook, host agent, resnyn version, source config
+  trace.jsonl        # every MCP call: args, result summary, timing
+  evidence/
+    documents.jsonl
+    passages.jsonl
+    claims.jsonl     # claim text, passage ids, quote check, host verdict
+  report.md
+  report.json
+```
+
+### How a run works
+
+1. The host agent calls `start_run(question, playbook="iterative")` and gets the
+   playbook text back.
+2. It searches with free sources (`search_arxiv`, `search_openalex`, …), its own web
+   search, or an optional paid plug-in, and stores what it reads with `fetch(url)` or
+   `add_source(url, title, text)`.
+3. It calls `find_passages(doc_id, query)` to get exact spans, then
+   `add_claim(text, passage_ids, quote)`.
+4. `check_quotes()` confirms every quote occurs in its stored source. The host reviews
+   the claim–passage pairs and calls `record_verdict(claim_id, supported | partial |
+   unsupported, note)`.
+5. Gaps the host can't close are recorded with `add_open_question`.
+6. `finish_run(sections)` takes the host-written prose, links it to claims, and renders
+   `report.md` / `report.json` with citations and quoted evidence.
+
+## 5. Migration plan
+
+Each phase ends with a working, tested project and a changelog entry.
+
+### Phase 0: Honest baseline *(this change)*
+- [x] Audit the codebase and record the problems above.
+- [x] Rewrite the README and the GitHub Pages site to match the code and this plan.
+- [x] Remove model-provider keys from `.env.example` and from the setup instructions.
+- [ ] Tag the current state as `v0.1.0` so the old pipeline stays reachable.
+
+### Phase 1: Remove server-side models
+- Delete `providers/`, the model factories in `config.py`, `agent/planner.py`,
+  `agent/synthesizer.py`, `agent/json_utils.py`, the cost table and `RunUsage`.
+- Retire `research_and_write` and `preview_research_plan`. Their behaviour moves into
+  the `iterative` playbook, which the host agent follows.
+- Remove LLM section-writing from `tools/write_document.py`; it becomes a deterministic
+  renderer over host-written sections.
+- Drop vision frame annotation from the video track (it needed a vision model); keep
+  transcript fetching as an optional extra.
+- Move to a `src/resnyn/` layout, async throughout, no `nest_asyncio`.
+- Split dependencies: core (MCP, httpx, pydantic) plus extras `[docx]`, `[notion]`,
+  `[video]`, `[memory]`, `[paid-search]`.
+- Port tests; keep the untrusted-content sanitiser for text returned to the host.
+
+### Phase 2: Runs, ledger and free sources
+- `RunDirectory`, `manifest.json`, `trace.jsonl`; every MCP call is logged.
+- Documents, passages, claims, verdicts, open questions in the ledger.
+- Deterministic quote checking; `find_passages` returns exact spans with offsets.
+- Free sources: HTTP fetch with readability extraction, arXiv, OpenAlex, Crossref,
+  Semantic Scholar, local files, and `add_source` for host-fetched content.
+- Tavily and Firecrawl move to an optional extra and are used only when their keys are
+  set.
+- Content-addressed cache so `resnyn replay <run>` works offline.
+
+### Phase 3: Playbooks and host integration
+- Playbooks as MCP prompts: `iterative` (today's loop, rewritten as instructions),
+  `survey`, `fact_check`, `literature_review`, `compare`.
+- Ship a Claude Code skill and an `AGENTS.md` snippet for Codex that point at the
+  playbooks and the tool-call protocol.
+- `resnyn doctor` checks the server, run directory, cache and optional extras, with no
+  model checks because there are no models.
+
+### Phase 4: Reports and CLI
+- Report schema built around claims and passages; Markdown and JSON in core, DOCX /
+  PDF / Notion as extras.
+- Report profiles for research outputs; the old product templates (PRD, architecture,
+  security, frontend spec, feature ticket) move to an optional `legacy` profile set.
+- CLI: `resnyn inspect`, `resnyn replay`, `resnyn render`, `resnyn doctor`.
+
+### Phase 5: Evaluation
+- Task-set format (JSONL: question, optional reference answer, optional gold sources).
+- Runner that drives the host agent headless (`claude -p`, `codex exec`) through
+  resnyn, so evaluation uses your existing agent plan, not separate API keys.
+- Metrics from ledgers: quote validity, verdict-supported rate, unsupported-claim rate,
+  gold-source recall, source diversity, tool calls, wall-clock. Answer accuracy where a
+  reference answer exists.
+- Compare playbooks, and hosts, side by side; a Markdown summary for PRs.
+- A small offline smoke set in CI using recorded traces (no network, no agent).
+
+### Phase 6: Memory, done properly *(optional)*
+- Past ledgers become a searchable local corpus, so a new run can reuse sources and
+  verified claims instead of an old summary.
+- Pluggable vector store; ChromaDB becomes an extra.
+
+## 6. What stays the same
+
+- Local-first: runs, caches and memory live on your machine.
+- Untrusted-content handling for anything returned to the host agent.
+- Evidence-first: gaps are recorded as open questions, not filled with guesses.
+- The test suite is ported, not thrown away.
+
+## 7. Open questions
+
+- How much structure to enforce on the host: should `finish_run` reject sections that
+  contain uncited factual sentences, or only warn?
+- Which public benchmarks to adapt first, given licensing and run time.
+- Whether to keep the YouTube transcript source at all once vision annotation is gone.
+- Whether Notion export stays in-tree or moves to a separate plugin package.

@@ -58,26 +58,15 @@ After the run:
 - confirm `sources_count > 0`
 - call `get_research_history`
 
-## Provider Work
+## No Model Calls
 
-Current built-in text providers are:
+resnyn is being rebuilt so that it makes no model calls and needs no model API keys;
+the host agent does the reasoning (see `ROADMAP.md`).
 
-- Azure OpenAI (`azure`)
-- Any OpenAI-compatible endpoint (`custom`) — configurable `base_url`
-
-Vision (`VISION_PROVIDER`) supports the same two values: `azure` and `custom`.
-
-OpenAI-compatible endpoints work through `custom` with no new code. APIs that are *not*
-OpenAI-compatible (e.g. Anthropic's native API) require an adapter and config work — do
-not claim they work automatically.
-
-When adding provider support:
-
-- implement `ModelProvider`
-- normalize errors into `ProviderError`
-- use retry helper for transient errors
-- add tests
-- update manuals under `guides/`
+- Do not add model providers, model API keys, or new server-side LLM calls.
+- Do not add model keys to `.env.example`.
+- The existing `providers/` package and model-backed tools are legacy and are removed
+  in roadmap phase 1.
 
 The `docs/` folder is reserved for GitHub Pages assets. Do not put project manuals there.
 

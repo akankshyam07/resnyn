@@ -2,13 +2,10 @@
 
 ## First Check
 
-Run the `doctor` MCP tool before debugging individual failures. It reports whether the
-planning provider, writing provider, optional vision provider, search keys, memory, and
-output directory are configured.
-
-If you want to test the model path without running search and document writing, run
-`preview_research_plan` first. It uses only the planning model and returns the queries
-Resnyn would run.
+Run the `doctor` MCP tool first. It reports on search keys, memory and the output
+directory. It also still reports on the v0.1 model providers; with no model keys set
+(the intended setup), those checks show errors, which is expected. See
+[PROVIDERS.md](./PROVIDERS.md).
 
 ## Server Does Not Start
 
@@ -24,30 +21,12 @@ Check that `.env` exists:
 cp .env.example .env
 ```
 
-## Missing Provider Env Vars
+## Model-Backed Tools Fail With A Configuration Error
 
-For `MODEL_PROVIDER=azure`, set:
-
-```env
-AZURE_OPENAI_ENDPOINT=
-AZURE_OPENAI_API_KEY=
-AZURE_NANO_DEPLOYMENT=
-AZURE_SMART_DEPLOYMENT=
-```
-
-For `MODEL_PROVIDER=custom`, set:
-
-```env
-CUSTOM_BASE_URL=
-CUSTOM_API_KEY=
-CUSTOM_PLANNING_MODEL=
-CUSTOM_WRITING_MODEL=
-```
-
-`MODEL_PROVIDER` accepts only `azure` or `custom`. Any other value fails fast with a
-message pointing to [PROVIDERS.md](./PROVIDERS.md). To use a non-OpenAI-compatible API
-(e.g. Anthropic's native API), either route it through an OpenAI-compatible gateway and
-use `custom`, or add a provider as described in PROVIDERS.md.
+`research_and_write` and `preview_research_plan` are v0.1 tools that call models from
+inside the server. They need model keys, which are no longer part of the setup, so
+they stop with a configuration error before any paid call. This is intended. They're
+being removed; see [PROVIDERS.md](./PROVIDERS.md) and [ROADMAP.md](../ROADMAP.md).
 
 ## Provider Errors
 

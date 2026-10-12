@@ -83,7 +83,9 @@ Use:
 
 Do not add ad hoc JSON parsing in new agent code if the shared helper fits.
 
-## Provider Layer
+## Provider Layer (legacy)
+
+This layer is removed in roadmap phase 1; resnyn will make no model calls. Do not extend it.
 
 The base interface is in `providers/base.py`.
 

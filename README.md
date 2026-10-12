@@ -1,170 +1,133 @@
 # resnyn
 
-`resnyn` is a local MCP server that researches a topic and writes a document.
+*Pronounced "reasonin'".*
 
-You give it a prompt. It can:
+**A research harness for the coding agent you already use.** resnyn runs as an MCP
+server next to Claude Code, Codex or any other MCP client. Your agent does the
+thinking. resnyn gives it research tools that need no API keys, keeps a ledger that
+ties every claim to a quoted passage, records each run so you can inspect or replay it,
+and renders the final report.
 
-- search the web with Tavily
-- read web pages with Firecrawl
-- summarize YouTube videos when useful
-- use a model for planning, gap checks, synthesis, and writing
-- run evidence-first gap detection and follow-up searches before final synthesis
-- preserve unresolved evidence gaps as open questions instead of filling them with guesses
-- generate claim-level citations from consulted sources
-- sanitize source URLs before returning or storing them
-- report token usage and estimated model cost when rates are known
-- preview a research plan before spending on a full run
-- diagnose provider, search, memory, and output configuration with `doctor`
-- save past research in local memory
-- write Markdown, Word, PDF, or Notion output
+**resnyn makes no model calls and needs no model API keys.** Your model usage stays on
+the agent's own plan, and resnyn adds nothing to your bill.
 
-## Interesting Features
+- Website: <https://akankshyam07.github.io/resnyn/>
+- Plan: [ROADMAP.md](ROADMAP.md)
 
-### Evidence-first research loop
+> **Status: being rebuilt.** The code in this repository is still the v0.1 pipeline,
+> which calls models from inside the server (see [below](#what-the-current-code-does)).
+> The design in this README is the target, and [ROADMAP.md](ROADMAP.md) describes
+> the phases to get there. Model-provider keys have been removed from `.env.example`
+> and the setup docs; don't add them back.
 
-Resnyn does not jump straight from a prompt to a polished answer. It first collects
-external evidence, deep-reads promising sources, and asks a cheaper planning model to
-identify missing context. Follow-up searches run until the selected depth is reached or
-the research looks complete.
+---
 
-### Gap-aware synthesis
+## How it will work
 
-If the loop still has unanswered questions, those gaps are carried into the final
-document as open questions. The synthesizer is instructed not to silently fill missing
-facts with model-only background knowledge.
-
-### Citation-aware output
-
-The synthesizer returns claim-level citations that must point to URLs from the collected
-source list. The writer appends a deterministic Citations section when citations are
-available, and citations with hallucinated URLs are dropped.
-
-### Provider-neutral models
-
-Use Azure OpenAI or any OpenAI-compatible endpoint through the `custom` provider. That
-covers hosted APIs such as OpenAI-compatible gateways and local servers such as Ollama,
-vLLM, or LM Studio.
-
-### Run preview and health checks
-
-Use `preview_research_plan` to see the inferred document type, planned web/video
-queries, and depth estimates before running full research. Use `doctor` to validate
-provider credentials, search keys, memory, and output directory setup.
-
-### Usage and warning visibility
-
-Responses include loop count, document type used, token usage, estimated cost when the
-model is in the known-rate table, and non-fatal warnings such as failed section
-generation, failed deep reads, PDF fallback, or partial Notion append failures.
-
-### Local memory
-
-Past research is stored in local ChromaDB memory so later runs can reuse relevant
-context. Full outputs are stored as sidecar JSON files because ChromaDB metadata has
-size limits.
-
-## Current Status
-
-This project is provider-neutral for text generation. Two providers ship in the repo:
-
-- **Azure OpenAI** (`azure`)
-- **Any OpenAI-compatible endpoint** (`custom`) — OpenAI, OpenRouter, Groq, Together, DeepSeek, or a local server (Ollama, vLLM, LM Studio), selected by `CUSTOM_BASE_URL`
-
-Video frame annotation supports both `azure` and `custom`. Anything that isn't
-OpenAI-compatible (e.g. Anthropic's native API) can be added as a provider — see
-[guides/PROVIDERS.md](guides/PROVIDERS.md).
-
-## Requirements
-
-- Python 3.11+
-- `ffmpeg` for video frame extraction
-- Graphviz for diagrams
-- LibreOffice only if you want PDF export
-
-Install dependencies:
-
-```bash
-pip install -r requirements.txt
+```
+ Claude Code / Codex  ── plans, reads, judges, writes (its own model)
+        │
+        │  MCP tool calls; resnyn never calls a model back
+        ▼
+ resnyn
+   runs       start_run · get_run · finish_run
+   sources    search_arxiv · search_openalex · fetch · add_source · local files
+   evidence   find_passages · add_claim · check_quotes · record_verdict
+   reports    render_report  →  report.md / report.json
+   playbooks  iterative · survey · fact_check · literature_review · compare
+        │
+        ▼
+ runs/<id>/   manifest · trace · documents · passages · claims · report
 ```
 
-## Setup
+1. Your agent starts a run and gets back a **playbook**: short instructions for a
+   research approach, such as iterative gap-filling, a survey, or a fact-check.
+2. It finds sources using free scholarly APIs, a plain HTTP fetch, local files, or its
+   own web search, and stores what it reads in the run.
+3. It pulls exact passages and records claims against them. resnyn checks that every
+   quote really appears in the stored source; the agent records whether each passage
+   supports its claim.
+4. Gaps it can't close are recorded as open questions.
+5. It hands over its written sections; resnyn renders a report with citations and
+   quoted evidence, and the whole run stays on disk.
 
-Copy the example environment file:
+### Design principles
 
-```bash
-cp .env.example .env
-```
+- **Host agent is the model.** No LLM calls and no LLM keys in resnyn.
+- **Free by default.** Built-in sources need no key. Paid search (Tavily, Firecrawl)
+  becomes an optional plug-in that stays off unless you set a key.
+- **Every run is an artifact.** Inspect it, replay it offline from cache, diff it.
+- **Claims are grounded in passages,** not just URLs.
+- **Strategies are playbooks** that you can swap and compare.
+- **Measurable.** An eval runner drives your agent headless (`claude -p`,
+  `codex exec`) over task sets and scores runs from their ledgers.
 
-Fill in the keys for the provider you want to use.
+## What the current code does
 
-The research tools also need:
+The v0.1 code is a fixed pipeline behind one MCP tool, `research_and_write`. It calls
+a planning model and a writing model **from inside the server** through Azure OpenAI or
+an OpenAI-compatible endpoint, and uses Tavily and Firecrawl for search. That means a
+second, separate bill on top of your agent. Removing it is
+[phase 1](ROADMAP.md#phase-1-remove-server-side-models) of the roadmap.
 
-```env
-TAVILY_API_KEY=
-FIRECRAWL_API_KEY=
-YOUTUBE_API_KEY=
-```
+| Tool (v0.1) | Needs model keys | Status |
+|---|---|---|
+| `research_and_write` | yes | to be retired; becomes the `iterative` playbook |
+| `preview_research_plan` | yes | to be retired |
+| `doctor` | no | kept; model checks removed |
+| `get_research_history` | no | kept; moves onto run directories |
 
-## Model Providers
+Since `.env.example` no longer has model keys, the two model-backed tools fail with a
+clear configuration error instead of calling a paid API. Nothing is billed unless you
+add keys to your own local `.env`, which is git-ignored.
 
-Choose one text provider:
+Worth carrying forward from v0.1:
 
-```env
-MODEL_PROVIDER=azure
-```
+- unclosed gaps become open questions rather than guesses
+- citations to URLs that were never retrieved are dropped
+- third-party text is sanitised and fenced in `<untrusted_source>` tags
+- the test suite mocks every external call
 
-Supported values:
+Why it needs rebuilding, in short: it duplicates the agent calling it, records nothing
+about a run, checks citations by URL rather than content, has one hard-wired strategy,
+truncates evidence to a few hundred characters, depends on paid sources, and has no way
+to evaluate changes. The full audit is in
+[ROADMAP.md](ROADMAP.md#2-why-it-feels-out-of-date).
 
-| Provider | Required env vars |
+## Roadmap at a glance
+
+| Phase | Goal |
 |---|---|
-| `azure` | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_NANO_DEPLOYMENT`, `AZURE_SMART_DEPLOYMENT` |
-| `custom` | `CUSTOM_BASE_URL`, `CUSTOM_API_KEY`, `CUSTOM_PLANNING_MODEL`, `CUSTOM_WRITING_MODEL` |
+| 0 | Honest baseline: audit, this README, new site, model keys removed *(in progress)* |
+| 1 | Remove server-side models, `src/` layout, light core with optional extras |
+| 2 | Run directories, evidence ledger, quote checks, free sources, offline replay |
+| 3 | Playbooks as MCP prompts, a Claude Code skill and Codex `AGENTS.md` guidance |
+| 4 | Claim-linked reports (MD / JSON core, DOCX / Notion extras), `resnyn` CLI |
+| 5 | Evaluation through headless Claude Code / Codex, metrics from ledgers |
+| 6 | Optional: memory as a corpus of past evidence |
 
-Each provider uses two models: a **planning** model (cheap/fast — queries, gap detection)
-and a **writing** model (stronger — synthesis, document writing). See
-[guides/PROVIDERS.md](guides/PROVIDERS.md) for model suggestions and the full list of
-OpenAI-compatible endpoints.
-
-For video frame annotation:
-
-```env
-VISION_PROVIDER=azure    # or: custom
-```
-
-- `azure` → `AZURE_VISION_DEPLOYMENT` (falls back to `AZURE_SMART_DEPLOYMENT` if empty)
-- `custom` → `CUSTOM_VISION_MODEL` (falls back to `CUSTOM_WRITING_MODEL` if empty)
-
-## Quick Setup
-
-1. `pip install -r requirements.txt`
-2. `cp .env.example .env` — fill in your model provider key + Tavily + Firecrawl
-3. `python server.py`
-4. Add to your MCP client config (see below)
-
-See [guides/SETUP.md](guides/SETUP.md) for per-provider `.env` examples and the full walkthrough.
-
-## Run The Server
+## Development
 
 ```bash
-python server.py
+git clone https://github.com/akankshyam07/resnyn
+cd resnyn
+pip install -e ".[dev]"
+pytest          # every external call is mocked; no keys needed
+ruff check .
 ```
 
-## MCP Client Setup
-
-Claude Code:
+Connecting the server to an MCP client (works today, though the main tool needs the
+model keys we've removed):
 
 ```json
 {
   "mcpServers": {
-    "resnyn": {
-      "command": "python3",
-      "args": ["/absolute/path/to/resnyn/server.py"]
-    }
+    "resnyn": { "command": "python3", "args": ["/absolute/path/to/resnyn/server.py"] }
   }
 }
 ```
 
-Codex:
+Codex (`~/.codex/config.toml`):
 
 ```toml
 [mcp_servers.resnyn]
@@ -172,137 +135,34 @@ command = "python3"
 args = ["/absolute/path/to/resnyn/server.py"]
 ```
 
-## Usage
-
-Once the server is running and your client is connected, ask your agent:
+Current layout (phase 1 moves this under `src/resnyn/`):
 
 ```
-Research RAG architecture patterns and write an architecture doc
+server.py        MCP tools
+config.py        env loading (model factories to be removed)
+agent/           planner, research loop, synthesizer, sanitising, schemas
+providers/       server-side model providers (to be removed)
+tools/           search, deep read, video, diagrams, document writer, URL safety
+templates/       section definitions per doc type
+memory/          ChromaDB store and preferences
+tests/           pytest suite
+docs/            GitHub Pages site
+guides/          setup, development, troubleshooting, agent notes
 ```
 
-```
-Research LLM fine-tuning approaches and write a PRD
-```
+To contribute, pick an item from [ROADMAP.md](ROADMAP.md), open an issue describing
+the approach, then send a PR. Coding agents should read
+[guides/AGENTS.md](guides/AGENTS.md).
 
-```
-Research pgvector vs Pinecone and write a comparison
-```
+## Security notes
 
-Use `depth=quick` for your first run — faster and cheaper. Output files appear in `outputs/`.
+- **Third-party content is untrusted.** Sanitising and tagging reduce prompt-injection
+  risk for the host agent but don't remove it. Review reports before acting on them.
+- **Local storage is plaintext.** `memory/db/` (and later `runs/`) is created with
+  owner-only permissions but isn't encrypted.
+- **No authentication.** The MCP server is meant for local, trusted clients.
+- `.env`, `outputs/` and `memory/db/` are git-ignored. Don't commit secrets.
 
-## Tools
+## License
 
-### `research_and_write`
-
-Runs the full research pipeline and writes a document.
-
-Inputs:
-
-| Name | Default | Notes |
-|---|---|---|
-| `prompt` | required | Topic or question to research |
-| `depth` | `deep` | `quick`, `deep`, or `exhaustive` |
-| `doc_type` | inferred/default | `research`, `prd`, `architecture`, `security`, `frontend_spec`, or `feature_ticket` |
-| `output_format` | `docx` | `md`, `docx`, or `pdf` |
-| `output_destination` | `file` | `file` or `notion` |
-| `notion_parent_id` | none | Required only for Notion output |
-
-Returns:
-
-```python
-{
-    "output_path": "...",      # absolute file path or Notion page URL
-    "summary": "...",          # 2-3 sentence TL;DR
-    "sources_count": 0,        # number of sources consulted
-    "diagram_path": "...",     # absolute PNG path, or "" if no diagram
-    "loops_run": 1,            # number of research iterations completed
-    "doc_type_used": "research",
-    "usage": {
-        "planning_tokens": 0,
-        "writing_tokens": 0,
-        "vision_tokens": 0,
-        "total_tokens": 0,
-        "estimated_cost_usd": None,
-        "cost_note": "..."
-    },
-    "warnings": []             # non-fatal issues (failed sections, PDF fallback, etc.)
-}
-```
-
-### `doctor`
-
-Validates local configuration before a research run.
-
-Checks:
-
-- planning and writing provider setup
-- optional vision provider setup
-- Tavily, Firecrawl, and YouTube keys
-- local memory
-- output directory
-
-### `preview_research_plan`
-
-Runs only the planner. Use it to inspect the inferred document type, initial search
-queries, video-search decision, focus areas, and rough depth estimates before running
-the full pipeline.
-
-### `get_research_history`
-
-Returns recent saved research runs from local memory.
-
-Input:
-
-| Name | Default | Notes |
-|---|---|---|
-| `n` | `10` | Number of recent entries to return |
-
-## Depth
-
-| Depth | Loops |
-|---|---|
-| `quick` | 1 |
-| `deep` | 3 |
-| `exhaustive` | 5 |
-
-Use `quick` for tests.
-
-## Output And Memory
-
-Generated files go to:
-
-```text
-outputs/
-```
-
-Local research memory goes to:
-
-```text
-memory/db/
-```
-
-Both are ignored by git.
-
-## Notes
-
-- `.env` is ignored by git. Do not commit secrets.
-- `CLAUDE.md` and `.claude/` are ignored because they are local Claude-specific files.
-- PDF export requires LibreOffice. If LibreOffice is missing, the code falls back to Word output.
-- Notion output requires `NOTION_API_KEY` and a parent page ID.
-
-## Security
-
-- **Evidence-first synthesis.** The research loop collects external evidence before
-  synthesis. Gap detection generates follow-up search queries; unresolved gaps are
-  carried into open questions instead of being silently filled by model-only facts.
-- **Untrusted web content.** Search results, scraped pages, and video transcripts are
-  third-party data. Before they reach a model they are stripped of common injection
-  control tokens and wrapped in `<untrusted_source>` tags, and every prompt instructs the
-  model to treat that content as data only. This reduces but does not eliminate
-  prompt-injection risk — review generated documents before acting on them.
-- **Memory is plaintext.** `memory/db/` stores research topics and outputs unencrypted.
-  The directory and its sidecar files are created with owner-only permissions (`0700`/
-  `0600`), but for sensitive material rely on full-disk encryption (FileVault / LUKS).
-- **Local trust model.** The MCP server runs locally with no authentication and no rate
-  limiting. `exhaustive` depth can cost ~$0.25 per run — only expose the server to clients
-  you trust.
+MIT. See [LICENSE](LICENSE).

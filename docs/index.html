@@ -3,611 +3,352 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Resnyn Research Harness</title>
     <meta
       name="description"
-      content="Resnyn is an open-source MCP research agent with evidence-first search, gap detection, citations, provider-neutral models, and structured exports."
+      content="Resnyn is a local research harness for Claude Code, Codex and other MCP agents: free sources, passage-level citations, recorded runs, and no model API keys."
     />
-    <title>Resnyn | Search, reason, synthesize.</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Resnyn Research Harness" />
+    <meta
+      property="og:description"
+      content="A research harness for the coding agent you already use. No model API keys."
+    />
+    <meta property="og:url" content="https://akankshyam07.github.io/resnyn/" />
+    <meta name="twitter:card" content="summary" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./styles.css" />
-    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="Resnyn | Search, reason, synthesize." />
-    <meta property="og:description" content="Resnyn is an open-source MCP research agent with evidence-first search, gap detection, citations, provider-neutral models, and structured exports." />
-    <meta property="og:url" content="https://github.com/S-3-ai/resnyn" />
-    <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="Resnyn | Search, reason, synthesize." />
-    <meta name="twitter:description" content="Resnyn is an open-source MCP research agent with evidence-first search, gap detection, citations, provider-neutral models, and structured exports." />
+    <script>
+      try {
+        const t = localStorage.getItem("resnyn-theme");
+        if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
   </head>
   <body>
-    <header class="site-header" data-header>
-      <a class="brand" href="#home" aria-label="Resnyn home">
-        <span class="brand-mark" aria-hidden="true"></span>
-        <span>Resnyn</span>
-      </a>
-      <nav class="site-nav" aria-label="Primary navigation">
-        <a href="#home">Home</a>
-        <a href="#how-it-works">How it works</a>
-        <a href="#get-started">Setup</a>
-        <a href="#roadmap">Roadmap</a>
-        <a href="#contributing">Contribute</a>
-        <a
-          class="repo-badge"
-          href="https://github.com/S-3-ai/resnyn"
-          target="_blank"
-          rel="noreferrer"
-          title="S-3-ai/resnyn - Open source research agent"
-          aria-label="Open S-3-ai/resnyn on GitHub"
-        >
-          <span class="repo-mark" aria-hidden="true">
-            <svg viewBox="0 0 16 16" role="img">
-              <path
-                d="M8 0C3.58 0 0 3.64 0 8.13c0 3.59 2.29 6.63 5.47 7.7.4.08.55-.17.55-.39 0-.19-.01-.83-.01-1.5-2.01.38-2.53-.5-2.69-.96-.09-.24-.48-.96-.82-1.16-.28-.15-.68-.53-.01-.54.63-.01 1.08.59 1.23.83.72 1.23 1.87.88 2.33.67.07-.53.28-.88.51-1.08-1.78-.2-3.64-.9-3.64-4.02 0-.89.31-1.62.82-2.19-.08-.2-.36-1.04.08-2.16 0 0 .67-.22 2.2.84A7.43 7.43 0 0 1 8 3.9c.68 0 1.36.09 2 .27 1.53-1.06 2.2-.84 2.2-.84.44 1.12.16 1.96.08 2.16.51.57.82 1.3.82 2.19 0 3.13-1.87 3.82-3.65 4.02.29.25.54.74.54 1.5 0 1.08-.01 1.95-.01 2.22 0 .22.15.47.55.39A8.03 8.03 0 0 0 16 8.13C16 3.64 12.42 0 8 0Z"
-              />
-            </svg>
-          </span>
-          <span>GitHub</span>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="topbar">
+      <div class="wrap topbar-inner">
+        <a class="brand" href="#top" aria-label="Resnyn home">
+          <img src="./favicon.svg" alt="" width="22" height="22" />
+          <span>resnyn</span>
         </a>
-      </nav>
+        <nav class="nav" aria-label="Sections">
+          <a href="#how">How</a>
+          <a href="#today">Today</a>
+          <a href="#run">A run</a>
+          <a href="#roadmap">Roadmap</a>
+          <a href="#start">Connect</a>
+          <a href="https://github.com/akankshyam07/resnyn" rel="noreferrer">GitHub</a>
+        </nav>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle colour theme">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z" fill="currentColor" />
+          </svg>
+        </button>
+      </div>
     </header>
 
-    <main id="home">
-      <section class="hero" aria-labelledby="hero-title">
-        <div class="hero-bg" aria-hidden="true">
-          <div class="grid-layer" data-parallax="0.12"></div>
-          <div class="glow glow-a" data-parallax="0.22"></div>
-          <div class="glow glow-b" data-parallax="0.16"></div>
-        </div>
-
-        <div class="hero-content" data-hero-copy>
-          <p class="pronunciation">pronounced “reasonin’”</p>
-          <h1 id="hero-title">Resnyn</h1>
-          <p class="hero-kicker">Search, reason, synthesize.</p>
-          <p class="hero-description">
-            An open-source MCP research agent that gathers external evidence,
-            follows unresolved gaps, cites sources, and exports structured documents.
+    <main id="main">
+      <section class="hero" id="top">
+        <div class="wrap">
+          <p class="status"><span class="dot" aria-hidden="true"></span>v0.1 · being rebuilt · no model API keys</p>
+          <h1>A research harness for the coding agent you already use.</h1>
+          <p class="lede">
+            resnyn runs as an MCP server next to Claude Code, Codex or any MCP client. Your agent
+            does the thinking. resnyn gives it free research tools, ties every claim to a quoted
+            passage, and records each run so you can inspect, replay and compare it.
           </p>
-          <div class="hero-actions" aria-label="Primary actions">
-            <a
-              class="button button-primary"
-              href="https://github.com/S-3-ai/resnyn"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Star on GitHub
-            </a>
-            <a class="button button-secondary" href="#get-started">Setup Guide</a>
+          <div class="actions">
+            <a class="btn btn-primary" href="https://github.com/akankshyam07/resnyn/blob/main/ROADMAP.md" rel="noreferrer">Read the plan</a>
+            <a class="btn" href="https://github.com/akankshyam07/resnyn" rel="noreferrer">View on GitHub</a>
           </div>
-        </div>
 
-        <div class="hero-visual" aria-hidden="true">
-          <div class="orbit-line orbit-one" data-parallax="0.18"></div>
-          <div class="orbit-line orbit-two" data-parallax="0.28"></div>
-
-          <article class="float-card source-card" data-parallax="0.34">
-            <span class="card-label">Search</span>
-            <strong>Web · deep reads · video</strong>
-            <p>Collect source material before synthesis starts.</p>
-            <div class="source-chips" aria-hidden="true">
-              <span>Web page</span>
-              <span>Video</span>
-              <span>Memory</span>
+          <dl class="principles">
+            <div>
+              <dt>No extra bill</dt>
+              <dd>resnyn never calls a model. Your agent&rsquo;s own plan covers the reasoning.</dd>
             </div>
-          </article>
-
-          <article class="float-card graph-card" data-parallax="0.44">
-            <span class="card-label">Reason</span>
-            <strong>Find gaps · ask follow-ups · go deeper</strong>
-            <div class="node-graph">
-              <svg class="node-graph-svg" viewBox="0 0 230 96" aria-hidden="true">
-                <line x1="21" y1="13" x2="203" y2="45" stroke="rgba(255,138,61,0.32)" stroke-width="1"/>
-                <line x1="21" y1="13" x2="75" y2="83" stroke="rgba(255,191,77,0.26)" stroke-width="1"/>
-                <line x1="75" y1="83" x2="203" y2="45" stroke="rgba(255,138,61,0.2)" stroke-width="1"/>
-              </svg>
-              <span></span>
-              <span></span>
-              <span></span>
+            <div>
+              <dt>Grounded</dt>
+              <dd>Claims point to quoted passages, and every quote is checked against its source.</dd>
             </div>
-          </article>
-
-          <article class="float-card output-card" data-parallax="0.56">
-            <span class="card-label">Synthesize</span>
-            <strong>Citations · DOCX · PDF · Notion</strong>
-            <ul>
-              <li>Summary and findings</li>
-              <li>Claim-level citations</li>
-              <li>Open evidence gaps</li>
-            </ul>
-          </article>
-        </div>
-      </section>
-
-      <section class="section code-section" id="what-is-resnyn">
-        <div class="code-panel">
-          <div class="code-copy">
-            <p class="eyebrow">What is Resnyn?</p>
-            <h2>A locally run research engine for coding agents.</h2>
-            <p>One tool call runs planning, source collection, gap detection, synthesis, citations, diagrams, and document writing — your agent stays focused on building.</p>
-          </div>
-          <div class="code-window">
-            <div class="code-window-bar">
-              <span class="terminal-dot"></span>
-              <span class="terminal-dot"></span>
-              <span class="terminal-dot"></span>
-              <span class="code-window-title">research-mcp</span>
+            <div>
+              <dt>Recorded</dt>
+              <dd>A run is a directory: trace, sources, passages, claims, report.</dd>
             </div>
-            <pre class="code-window-body"><code><span class="code-cmd">$ python server.py</span>
+            <div>
+              <dt>Comparable</dt>
+              <dd>Strategies are playbooks you can swap and evaluate side by side.</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
 
-<span class="code-step">→ planning 6 queries</span>
-<span class="code-step">→ 14 sources searched in parallel</span>
-<span class="code-warn">→ gap: latency benchmarks missing</span>
-<span class="code-step">→ follow-up: "pgvector vs Pinecone latency"</span>
-<span class="code-step">→ validating citations against sources</span>
-<span class="code-done">→ architecture.docx written ✓</span></code></pre>
+      <section class="section" id="how" aria-labelledby="how-h">
+        <div class="wrap">
+          <p class="kicker">How it will work</p>
+          <h2 id="how-h">Your agent reasons. resnyn keeps the evidence.</h2>
+          <p class="section-lede">
+            resnyn doesn&rsquo;t call a model back, needs no LLM keys, and leaves paid search off
+            by default.
+          </p>
+
+          <figure class="pipeline" aria-label="Planned run protocol">
+            <ol>
+              <li>
+                <span class="step-n">1</span>
+                <div><strong>Start</strong><span><code>start_run(question, playbook)</code> returns instructions for a research approach: iterative, survey, fact-check, literature review, compare.</span></div>
+              </li>
+              <li>
+                <span class="step-n">2</span>
+                <div><strong>Gather</strong><span>Free sources (arXiv, OpenAlex, Crossref, Semantic Scholar, HTTP fetch, local files) or the agent&rsquo;s own web search, stored with <code>fetch</code> / <code>add_source</code>.</span></div>
+              </li>
+              <li class="loop">
+                <span class="step-n">3</span>
+                <div><strong>Ground</strong><span><code>find_passages</code> → <code>add_claim</code> → <code>check_quotes</code> confirms each quote is really in the source → the agent records a support verdict. Gaps become open questions.</span></div>
+              </li>
+              <li>
+                <span class="step-n">4</span>
+                <div><strong>Finish</strong><span>The agent hands over its sections; resnyn renders <code>report.md</code> and <code>report.json</code> with citations and quoted evidence.</span></div>
+              </li>
+            </ol>
+          </figure>
+        </div>
+      </section>
+
+      <section class="section section-alt" id="today" aria-labelledby="today-h">
+        <div class="wrap">
+          <p class="kicker">Where the code is today</p>
+          <h2 id="today-h">An audit of v0.1.</h2>
+          <p class="section-lede">
+            The current code is a fixed pipeline behind one tool, <code>research_and_write</code>.
+            It calls a planning model and a writing model from inside the server, which means a
+            second bill on top of your agent. Model keys have been removed from the setup;
+            removing the model code is phase 1.
+          </p>
+
+          <div class="two-col">
+            <div class="panel">
+              <h3>Worth keeping</h3>
+              <ul class="ticks">
+                <li>Unclosed gaps become open questions, not guesses.</li>
+                <li>Citations to URLs that were never retrieved are dropped.</li>
+                <li>Third-party text is sanitised and fenced in <code>&lt;untrusted_source&gt;</code> tags.</li>
+                <li>A test suite that mocks every external call.</li>
+              </ul>
+            </div>
+            <div class="panel panel-muted">
+              <h3>Why it needs rebuilding</h3>
+              <ul class="crosses">
+                <li>Duplicates the agent calling it, with its own model keys and bill.</li>
+                <li>Records nothing: queries, pages and intermediate steps are discarded.</li>
+                <li>Checks citations by URL, not by what the page says.</li>
+                <li>One fixed loop with fixed iteration counts.</li>
+                <li>Output schema shaped for PRDs and tickets, even for research questions.</li>
+                <li>Evidence cut to a few hundred characters; paid search APIs only.</li>
+                <li>No way to evaluate whether a change made results better.</li>
+              </ul>
+            </div>
           </div>
         </div>
       </section>
 
-      <section class="section offer-section" id="what-you-get">
-        <div class="section-copy">
-          <p class="eyebrow">What it offers</p>
-          <h2>The research loop, packaged as one agent tool.</h2>
-        </div>
-        <div class="offer-grid">
-          <article class="offer-card">
-            <span class="offer-icon icon-mcp" aria-hidden="true"></span>
-            <h3>One MCP call</h3>
-            <p>Expose <code>research_and_write()</code> to Claude Code, Codex, Cursor, or any MCP client.</p>
-          </article>
-          <article class="offer-card">
-            <span class="offer-icon icon-search" aria-hidden="true"></span>
-            <h3>Web and deep reads</h3>
-            <p>Use Tavily for source discovery and Firecrawl to read promising pages deeply.</p>
-          </article>
-          <article class="offer-card">
-            <span class="offer-icon icon-video" aria-hidden="true"></span>
-            <h3>Video-aware research</h3>
-            <p>Pull in YouTube search, transcripts, and optional frame annotation when useful.</p>
-          </article>
-          <article class="offer-card">
-            <span class="offer-icon icon-gap" aria-hidden="true"></span>
-            <h3>Gap detection</h3>
-            <p>Review collected evidence, generate follow-up searches, and preserve unresolved gaps.</p>
-          </article>
-          <article class="offer-card">
-            <span class="offer-icon icon-diagram" aria-hidden="true"></span>
-            <h3>Claim-level citations</h3>
-            <p>Attach factual claims to consulted source URLs and drop citations that point outside the source list.</p>
-          </article>
-          <article class="offer-card">
-            <span class="offer-icon icon-search" aria-hidden="true"></span>
-            <h3>Plan preview</h3>
-            <p>Inspect inferred doc type, planned queries, video need, and depth estimates before a full run.</p>
-          </article>
-          <article class="offer-card">
-            <span class="offer-icon icon-mcp" aria-hidden="true"></span>
-            <h3>Doctor checks</h3>
-            <p>Validate providers, search keys, memory, vision setup, and output directory before spending tokens.</p>
-          </article>
-          <article class="offer-card">
-            <span class="offer-icon icon-memory" aria-hidden="true"></span>
-            <h3>Usage reporting</h3>
-            <p>Return planning, writing, and vision token counts with estimated cost when the model rate is known.</p>
-          </article>
-          <article class="offer-card">
-            <span class="offer-icon icon-memory" aria-hidden="true"></span>
-            <h3>Local research memory</h3>
-            <p>Save past research in ChromaDB so future runs can reuse relevant context.</p>
-          </article>
-          <article class="offer-card">
-            <span class="offer-icon icon-gap" aria-hidden="true"></span>
-            <h3>Prompt-injection guardrails</h3>
-            <p>Wrap third-party web and video material as untrusted data before it reaches the model.</p>
-          </article>
-          <article class="offer-card">
-            <span class="offer-icon icon-templates" aria-hidden="true"></span>
-            <h3>Structured outputs</h3>
-            <p>Write research reports, PRDs, architecture notes, security docs, specs, and tickets.</p>
-          </article>
-          <article class="offer-card">
-            <span class="offer-icon icon-diagram" aria-hidden="true"></span>
-            <h3>Diagram generation</h3>
-            <p>Render architecture or concept diagrams from synthesized research when relevant.</p>
-          </article>
-          <article class="offer-card">
-            <span class="offer-icon icon-export" aria-hidden="true"></span>
-            <h3>Export paths</h3>
-            <p>Write Markdown, DOCX, Notion pages, or PDF when LibreOffice is available.</p>
-          </article>
-        </div>
-      </section>
+      <section class="section" id="run" aria-labelledby="run-h">
+        <div class="wrap">
+          <p class="kicker">Planned</p>
+          <h2 id="run-h">Every run becomes an artifact.</h2>
+          <p class="section-lede">
+            Open a run to see every source the agent read, every claim and the passage behind
+            it, and every tool call in order. Replay it offline from cache, or diff it against a
+            run that used a different playbook.
+          </p>
 
-      <div class="marquee-band" aria-hidden="true">
-        <div class="marquee-track">
-          <span>Claude Code</span><span class="sep">·</span><span>Cursor</span><span class="sep">·</span><span>Codex</span><span class="sep">·</span><span>Tavily</span><span class="sep">·</span><span>Firecrawl</span><span class="sep">·</span><span>YouTube</span><span class="sep">·</span><span>ChromaDB</span><span class="sep">·</span><span>Notion</span><span class="sep">·</span><span>Azure OpenAI</span><span class="sep">·</span><span>OpenAI-compatible APIs</span><span class="sep">·</span><span>LibreOffice</span><span class="sep">·</span><span>Claude Code</span><span class="sep">·</span><span>Cursor</span><span class="sep">·</span><span>Codex</span><span class="sep">·</span><span>Tavily</span><span class="sep">·</span><span>Firecrawl</span><span class="sep">·</span><span>YouTube</span><span class="sep">·</span><span>ChromaDB</span><span class="sep">·</span><span>Notion</span><span class="sep">·</span><span>Azure OpenAI</span><span class="sep">·</span><span>OpenAI-compatible APIs</span><span class="sep">·</span><span>LibreOffice</span><span class="sep">·</span>
-        </div>
-      </div>
-
-      <section class="section flow-section" id="how-it-works">
-        <div class="section-copy">
-          <p class="eyebrow">How it works</p>
-          <h2>Prompt to export, without turning research into busywork.</h2>
-        </div>
-        <div class="flow-rail" aria-hidden="true">
-          <span>Prompt</span>
-          <span>Search</span>
-          <span>Extract</span>
-          <span>Reason</span>
-          <span>Synthesize</span>
-          <span>Export</span>
-          <span class="flow-pulse"></span>
-        </div>
-        <div class="flow-grid" data-flow-grid>
-          <article class="step-card">
-            <span>01</span>
-            <h3>Prompt</h3>
-            <p>Give Resnyn a topic, target document type, depth, and output destination.</p>
-          </article>
-          <article class="step-card">
-            <span>02</span>
-            <h3>Search</h3>
-            <p>It explores useful sources and opens promising paths.</p>
-          </article>
-          <article class="step-card">
-            <span>03</span>
-            <h3>Extract</h3>
-            <p>Relevant information is pulled from pages, videos, and source notes.</p>
-          </article>
-          <article class="step-card">
-            <span>04</span>
-            <h3>Reason</h3>
-            <p>Gap detection compares collected evidence and creates targeted follow-up queries.</p>
-          </article>
-          <article class="step-card">
-            <span>05</span>
-            <h3>Synthesize</h3>
-            <p>Messy inputs become a structured output with citations and unresolved questions.</p>
-          </article>
-          <article class="step-card">
-            <span>06</span>
-            <h3>Export</h3>
-            <p>Write to Markdown, DOCX, PDF, or Notion with warnings for degraded paths.</p>
-          </article>
-        </div>
-      </section>
-
-      <section class="section use-section" id="use-cases">
-        <div class="section-copy">
-          <p class="eyebrow">Use cases</p>
-          <h2>Research workflows for people shipping real things.</h2>
-        </div>
-        <div class="roadmap-map use-graph" aria-label="Use case graph">
-          <div class="map-core">
-            <span>Resnyn</span>
-            <strong>Research engine</strong>
+          <div class="two-col two-col-code">
+            <figure class="code">
+              <figcaption>Run directory</figcaption>
+<pre><code>runs/2026-10-12T14-03_pgvector-vs-pinecone/
+├── manifest.json     <span class="c"># question, playbook, host agent, versions</span>
+├── trace.jsonl       <span class="c"># every MCP call, in order, with timing</span>
+├── evidence/
+│   ├── documents.jsonl
+│   ├── passages.jsonl
+│   └── claims.jsonl  <span class="c"># claim → passages → quote check → verdict</span>
+├── report.md
+└── report.json</code></pre>
+            </figure>
+            <figure class="code">
+              <figcaption>One claim in <code>claims.jsonl</code></figcaption>
+<pre><code>{
+  <span class="k">"id"</span>: <span class="s">"c-07"</span>,
+  <span class="k">"text"</span>: <span class="s">"HNSW indexes trade build time for recall."</span>,
+  <span class="k">"passages"</span>: [<span class="s">"d-03:p-12"</span>],
+  <span class="k">"quote_found"</span>: <span class="k">true</span>,
+  <span class="k">"verdict"</span>: <span class="s">"supported"</span>
+}</code></pre>
+              <p class="note">Example of the planned format. The current version doesn&rsquo;t produce it yet.</p>
+            </figure>
           </div>
-          <svg class="map-paths" viewBox="0 0 1000 520" aria-hidden="true">
-            <path d="M500 260 C360 210 280 150 182 98" />
-            <path d="M500 260 C650 210 728 148 820 94" />
-            <path d="M500 260 C346 280 262 330 156 408" />
-            <path d="M500 260 C648 282 734 332 852 408" />
-            <path d="M500 260 C500 170 500 118 500 62" />
-            <path d="M500 260 C500 348 500 408 500 468" />
-          </svg>
-          <article class="map-node node-product" data-map-node>
-            <span>01</span>
-            <h3>Product research</h3>
-            <p>Explore users, categories, alternatives, and market questions.</p>
-          </article>
-          <article class="map-node node-technical" data-map-node>
-            <span>02</span>
-            <h3>Technical research</h3>
-            <p>Compare architectures, libraries, frameworks, and implementation paths.</p>
-          </article>
-          <article class="map-node node-competitive" data-map-node>
-            <span>03</span>
-            <h3>Competitive research</h3>
-            <p>Map products, positioning, feature surfaces, and tradeoffs.</p>
-          </article>
-          <article class="map-node node-market" data-map-node>
-            <span>04</span>
-            <h3>Market research</h3>
-            <p>Turn scattered industry signals into usable internal notes.</p>
-          </article>
-          <article class="map-node node-learning" data-map-node>
-            <span>05</span>
-            <h3>Learning a topic</h3>
-            <p>Get oriented quickly with summaries, source notes, and open questions.</p>
-          </article>
-          <article class="map-node node-docs" data-map-node>
-            <span>06</span>
-            <h3>Internal docs</h3>
-            <p>Create research reports, PRDs, architecture notes, and feature tickets.</p>
-          </article>
+
+          <div class="grid-3">
+            <article class="card">
+              <h3>Playbooks</h3>
+              <p>Research approaches written as instructions your agent follows: <code>iterative</code>, <code>survey</code>, <code>fact_check</code>, <code>literature_review</code>, <code>compare</code>. Shipped as MCP prompts, a Claude Code skill and Codex <code>AGENTS.md</code> guidance.</p>
+            </article>
+            <article class="card">
+              <h3>Free sources</h3>
+              <p>arXiv, OpenAlex, Crossref, Semantic Scholar, plain HTTP fetch, local PDFs and Markdown, plus whatever your agent fetches itself. Tavily and Firecrawl stay optional and off.</p>
+            </article>
+            <article class="card">
+              <h3>Evaluation</h3>
+              <p>Drive your agent headless (<code>claude -p</code>, <code>codex exec</code>) over task sets and score runs from their ledgers: quote validity, supported-claim rate, source recall.</p>
+            </article>
+          </div>
         </div>
       </section>
 
-      <section class="section developer-section" id="developers">
-        <div class="developer-panel">
+      <section class="section section-alt" id="roadmap" aria-labelledby="roadmap-h">
+        <div class="wrap">
+          <p class="kicker">Roadmap</p>
+          <h2 id="roadmap-h">Phased, and usable at every step.</h2>
+          <p class="section-lede">
+            Full detail, including the audit, is in
+            <a href="https://github.com/akankshyam07/resnyn/blob/main/ROADMAP.md" rel="noreferrer">ROADMAP.md</a>.
+          </p>
+
+          <ol class="phases">
+            <li class="is-active">
+              <span class="phase-n">0</span>
+              <div>
+                <h3>Honest baseline <span class="tag tag-active">in progress</span></h3>
+                <p>Audit the code, rewrite the README and this site, remove model keys from the setup, tag v0.1.</p>
+              </div>
+            </li>
+            <li>
+              <span class="phase-n">1</span>
+              <div>
+                <h3>Remove server-side models</h3>
+                <p>Delete the providers, planner, synthesizer and cost table. Retire <code>research_and_write</code>. Move to a <code>src/</code> layout with a light core and optional extras.</p>
+              </div>
+            </li>
+            <li>
+              <span class="phase-n">2</span>
+              <div>
+                <h3>Runs, ledger, free sources</h3>
+                <p>Run directories and traces, documents, passages and claims, deterministic quote checks, free scholarly and local sources, offline replay.</p>
+              </div>
+            </li>
+            <li>
+              <span class="phase-n">3</span>
+              <div>
+                <h3>Playbooks and host integration</h3>
+                <p>Playbooks as MCP prompts, a Claude Code skill, Codex <code>AGENTS.md</code> guidance, and a <code>doctor</code> with nothing to check about models.</p>
+              </div>
+            </li>
+            <li>
+              <span class="phase-n">4</span>
+              <div>
+                <h3>Reports and CLI</h3>
+                <p>Claim-linked Markdown and JSON reports, DOCX and Notion as extras, and <code>resnyn inspect</code>, <code>replay</code> and <code>render</code>.</p>
+              </div>
+            </li>
+            <li>
+              <span class="phase-n">5</span>
+              <div>
+                <h3>Evaluation</h3>
+                <p>Task sets, a headless-agent runner, metrics from ledgers, side-by-side playbook comparisons, and an offline smoke set in CI.</p>
+              </div>
+            </li>
+            <li>
+              <span class="phase-n">6</span>
+              <div>
+                <h3>Memory, done properly <span class="tag">optional</span></h3>
+                <p>Reuse past sources and verified claims instead of past summaries; the vector store becomes an extra.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="section" id="start" aria-labelledby="start-h">
+        <div class="wrap">
+          <p class="kicker">Connect</p>
+          <h2 id="start-h">Add it to Claude Code or Codex.</h2>
+          <p class="section-lede">
+            resnyn needs no model API keys. The current server still contains the v0.1 tools,
+            and its main tool won&rsquo;t run without model keys (which are no longer in the setup),
+            so for now this is mostly useful for development. The harness tools arrive in phases 1
+            and 2.
+          </p>
+
+          <div class="two-col two-col-code">
+            <figure class="code">
+              <figcaption>Install</figcaption>
+              <button class="copy" type="button" data-copy="#install-cmds">Copy</button>
+<pre id="install-cmds"><code>git clone https://github.com/akankshyam07/resnyn
+cd resnyn
+pip install -e .</code></pre>
+            </figure>
+            <figure class="code">
+              <figcaption>Claude Code <code>.mcp.json</code></figcaption>
+              <button class="copy" type="button" data-copy="#mcp-config">Copy</button>
+<pre id="mcp-config"><code>{
+  "mcpServers": {
+    "resnyn": {
+      "command": "python3",
+      "args": ["/absolute/path/to/resnyn/server.py"]
+    }
+  }
+}</code></pre>
+            </figure>
+          </div>
+          <figure class="code code-narrow">
+            <figcaption>Codex <code>~/.codex/config.toml</code></figcaption>
+            <button class="copy" type="button" data-copy="#codex-config">Copy</button>
+<pre id="codex-config"><code>[mcp_servers.resnyn]
+command = "python3"
+args = ["/absolute/path/to/resnyn/server.py"]</code></pre>
+          </figure>
+        </div>
+      </section>
+
+      <section class="section section-alt" id="contribute" aria-labelledby="contribute-h">
+        <div class="wrap contribute">
           <div>
-            <p class="eyebrow">Open source developer tool</p>
-            <h2>Provider-aware by design, inspectable by default.</h2>
-            <p>Use Azure OpenAI or any OpenAI-compatible endpoint. Inspect plans, health checks, usage, warnings, and source-backed citations.</p>
+            <p class="kicker">Contribute</p>
+            <h2 id="contribute-h">Pick a phase item.</h2>
+            <p class="section-lede">
+              Open an issue describing the approach, then send a PR. The test suite mocks every
+              external call, so no API keys are needed to run it.
+            </p>
           </div>
-          <div class="provider-stack" aria-label="Provider and tool layers">
-            <div class="provider-layer">
-              <span>Research tools</span>
-              <div class="logo-strip" aria-label="Research tool logos">
-                <div class="logo-tile logo-tavily">
-                  <i aria-hidden="true"></i>
-                  <strong>Tavily</strong>
-                </div>
-                <div class="logo-tile logo-firecrawl">
-                  <i aria-hidden="true"></i>
-                  <strong>Firecrawl</strong>
-                </div>
-                <div class="logo-tile logo-youtube">
-                  <i aria-hidden="true"></i>
-                  <strong>YouTube</strong>
-                </div>
-                <div class="logo-tile logo-knowledge">
-                  <i aria-hidden="true"></i>
-                  <strong>Gap analysis</strong>
-                </div>
-              </div>
-            </div>
-            <div class="provider-layer">
-              <span>Output layer</span>
-              <div class="logo-strip" aria-label="Output layer logos">
-                <div class="logo-tile logo-markdown">
-                  <i aria-hidden="true"></i>
-                  <strong>Markdown</strong>
-                </div>
-                <div class="logo-tile logo-docx">
-                  <i aria-hidden="true"></i>
-                  <strong>DOCX</strong>
-                </div>
-                <div class="logo-tile logo-pdf">
-                  <i aria-hidden="true"></i>
-                  <strong>PDF</strong>
-                </div>
-                <div class="logo-tile logo-notion">
-                  <i aria-hidden="true"></i>
-                  <strong>Notion</strong>
-                </div>
-                <div class="logo-tile logo-diagram">
-                  <i aria-hidden="true"></i>
-                  <strong>Diagrams</strong>
-                </div>
-              </div>
-            </div>
-            <div class="provider-note">
-              OpenAI-compatible APIs work through the custom provider; native APIs can be added through adapters.
-            </div>
-          </div>
+          <figure class="code">
+<pre><code>pip install -e ".[dev]"
+pytest
+ruff check .</code></pre>
+          </figure>
         </div>
-      </section>
-
-      <section class="setup-section" id="get-started" aria-labelledby="setup-heading">
-        <div class="setup-bg" aria-hidden="true"></div>
-        <div class="setup-grid">
-
-          <div class="setup-copy">
-            <p class="setup-eyebrow">Setup</p>
-            <h2 class="setup-heading" id="setup-heading">
-              <span class="setup-heading-accent">Get running</span><br>in minutes.
-            </h2>
-            <p class="setup-desc">Clone the repo, install dependencies, configure providers, and start your first research run.</p>
-            <div class="setup-actions">
-              <a class="setup-btn-primary" href="https://github.com/S-3-ai/resnyn" target="_blank" rel="noreferrer">
-                <span class="setup-btn-icon setup-gh-icon" aria-hidden="true">
-                  <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.64 0 8.13c0 3.59 2.29 6.63 5.47 7.7.4.08.55-.17.55-.39 0-.19-.01-.83-.01-1.5-2.01.38-2.53-.5-2.69-.96-.09-.24-.48-.96-.82-1.16-.28-.15-.68-.53-.01-.54.63-.01 1.08.59 1.23.83.72 1.23 1.87.88 2.33.67.07-.53.28-.88.51-1.08-1.78-.2-3.64-.9-3.64-4.02 0-.89.31-1.62.82-2.19-.08-.2-.36-1.04.08-2.16 0 0 .67-.22 2.2.84A7.43 7.43 0 0 1 8 3.9c.68 0 1.36.09 2 .27 1.53-1.06 2.2-.84 2.2-.84.44 1.12.16 1.96.08 2.16.51.57.82 1.3.82 2.19 0 3.13-1.87 3.82-3.65 4.02.29.25.54.74.54 1.5 0 1.08-.01 1.95-.01 2.22 0 .22.15.47.55.39A8.03 8.03 0 0 0 16 8.13C16 3.64 12.42 0 8 0Z"/></svg>
-                </span>
-                View on GitHub
-              </a>
-              <a class="setup-btn-secondary" href="https://github.com/S-3-ai/resnyn/blob/main/guides/SETUP.md" target="_blank" rel="noreferrer">
-                <span class="setup-btn-icon setup-book-icon" aria-hidden="true"></span>
-                Setup Guide
-              </a>
-            </div>
-            <div class="setup-badges" aria-label="Project traits">
-              <span class="setup-badge"><span class="setup-badge-icon badge-code" aria-hidden="true"></span>Open source</span>
-              <span class="setup-badge"><span class="setup-badge-icon badge-local" aria-hidden="true"></span>Local-first</span>
-              <span class="setup-badge"><span class="setup-badge-icon badge-config" aria-hidden="true"></span>Configurable providers</span>
-            </div>
-          </div>
-
-          <div class="setup-visual">
-            <div class="setup-terminal" role="region" aria-label="Setup commands">
-              <div class="setup-terminal-bar" aria-hidden="true">
-                <span class="term-dot td-red"></span>
-                <span class="term-dot td-yellow"></span>
-                <span class="term-dot td-green"></span>
-                <span class="term-label">TERMINAL</span>
-              </div>
-              <div class="setup-terminal-body">
-                <div class="term-line"><span class="term-num">01</span><span class="term-dollar">$</span> <span class="term-cmd">git clone</span> <span class="term-url">https://github.com/S-3-ai/resnyn.git</span> <span class="term-comment"># clone repo</span></div>
-                <div class="term-line"><span class="term-num">02</span><span class="term-dollar">$</span> <span class="term-plain">cd resnyn</span> <span class="term-comment"># enter project</span></div>
-                <div class="term-line"><span class="term-num">03</span><span class="term-dollar">$</span> <span class="term-plain">pip install -r requirements.txt</span> <span class="term-comment"># install deps</span></div>
-                <div class="term-line"><span class="term-num">04</span><span class="term-dollar">$</span> <span class="term-plain">cp .env.example .env</span> <span class="term-comment"># copy env file</span></div>
-                <div class="term-line"><span class="term-num">05</span><span class="term-dollar">$</span> <span class="term-highlight">python server.py</span> <span class="term-comment"># start server</span></div>
-                <div class="term-line term-success"><span class="term-check">✓</span> Ready to research.</div>
-              </div>
-            </div>
-
-            <div class="setup-steps-card">
-              <div class="setup-steps-icon" aria-hidden="true"><span class="steps-star">✦</span></div>
-              <ol class="setup-steps-list" aria-label="Setup steps">
-                <li><span class="step-num" aria-hidden="true">1</span>Install</li>
-                <li><span class="step-num" aria-hidden="true">2</span>Configure providers</li>
-                <li><span class="step-num" aria-hidden="true">3</span>Run your first query</li>
-              </ol>
-            </div>
-          </div>
-
-        </div>
-      </section>
-
-      <section class="section roadmap-section" id="roadmap">
-        <div class="section-copy">
-          <p class="eyebrow">Roadmap</p>
-          <h2>Research workflows are still expanding.</h2>
-        </div>
-        <div class="road-viewport" aria-label="Resnyn roadmap">
-          <div class="road-track">
-            <div class="road-item">
-              <article class="road-card">
-                <span>01</span>
-                <h3>Richer citation verification</h3>
-                <p>Cross-check claims against multiple sources and surface citation confidence.</p>
-              </article>
-              <div class="road-connector"></div>
-              <div class="road-pin"></div>
-            </div>
-            <div class="road-item road-item-low">
-              <article class="road-card">
-                <span>02</span>
-                <h3>Confidence scoring</h3>
-                <p>Every finding gets a certainty signal before it hits the doc.</p>
-              </article>
-              <div class="road-connector"></div>
-              <div class="road-pin"></div>
-            </div>
-            <div class="road-item">
-              <article class="road-card">
-                <span>03</span>
-                <h3>Source evaluation harness</h3>
-                <p>Score source quality, freshness, and relevance before synthesis.</p>
-              </article>
-              <div class="road-connector"></div>
-              <div class="road-pin"></div>
-            </div>
-            <div class="road-item road-item-low">
-              <article class="road-card">
-                <span>04</span>
-                <h3>Memory refinement</h3>
-                <p>Update and extend past research runs instead of only reusing them as context.</p>
-              </article>
-              <div class="road-connector"></div>
-              <div class="road-pin"></div>
-            </div>
-            <div class="road-item">
-              <article class="road-card">
-                <span>05</span>
-                <h3>Adaptive depth</h3>
-                <p>Let runs expand or stop based on evidence coverage, budget, and confidence.</p>
-              </article>
-              <div class="road-connector"></div>
-              <div class="road-pin"></div>
-            </div>
-            <div class="road-item road-item-low">
-              <article class="road-card">
-                <span>06</span>
-                <h3>Resumable exports</h3>
-                <p>Resume interrupted Notion or file writes without regenerating every section.</p>
-              </article>
-              <div class="road-connector"></div>
-              <div class="road-pin"></div>
-            </div>
-            <!-- Duplicated for seamless loop -->
-            <div class="road-item" aria-hidden="true">
-              <article class="road-card">
-                <span>01</span>
-                <h3>Richer citation verification</h3>
-                <p>Cross-check claims against multiple sources and surface citation confidence.</p>
-              </article>
-              <div class="road-connector"></div>
-              <div class="road-pin"></div>
-            </div>
-            <div class="road-item road-item-low" aria-hidden="true">
-              <article class="road-card">
-                <span>02</span>
-                <h3>Confidence scoring</h3>
-                <p>Every finding gets a certainty signal before it hits the doc.</p>
-              </article>
-              <div class="road-connector"></div>
-              <div class="road-pin"></div>
-            </div>
-            <div class="road-item" aria-hidden="true">
-              <article class="road-card">
-                <span>03</span>
-                <h3>Source evaluation harness</h3>
-                <p>Score source quality, freshness, and relevance before synthesis.</p>
-              </article>
-              <div class="road-connector"></div>
-              <div class="road-pin"></div>
-            </div>
-            <div class="road-item road-item-low" aria-hidden="true">
-              <article class="road-card">
-                <span>04</span>
-                <h3>Memory refinement</h3>
-                <p>Update and extend past research runs instead of only reusing them as context.</p>
-              </article>
-              <div class="road-connector"></div>
-              <div class="road-pin"></div>
-            </div>
-            <div class="road-item" aria-hidden="true">
-              <article class="road-card">
-                <span>05</span>
-                <h3>Adaptive depth</h3>
-                <p>Let runs expand or stop based on evidence coverage, budget, and confidence.</p>
-              </article>
-              <div class="road-connector"></div>
-              <div class="road-pin"></div>
-            </div>
-            <div class="road-item road-item-low" aria-hidden="true">
-              <article class="road-card">
-                <span>06</span>
-                <h3>Resumable exports</h3>
-                <p>Resume interrupted Notion or file writes without regenerating every section.</p>
-              </article>
-              <div class="road-connector"></div>
-              <div class="road-pin"></div>
-            </div>
-          </div>
-          <div class="road-surface" aria-hidden="true">
-            <div class="road-line"></div>
-          </div>
-        </div>
-      </section>
-
-      <section class="section contributing-section" id="contributing">
-        <div>
-          <p class="eyebrow">Contributing</p>
-          <h2>Help shape the research agent you want to use.</h2>
-          <p>
-            Try Resnyn, open issues, suggest research workflows, add exporters or tools,
-            and improve the docs.
-          </p>
-        </div>
-        <a
-          class="button button-primary"
-          href="https://github.com/S-3-ai/resnyn"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Star on GitHub
-        </a>
       </section>
     </main>
 
-    <footer class="site-footer">
-      <div>
-        <strong>Resnyn</strong>
-        <span>Search, reason, synthesize.</span>
+    <footer class="footer">
+      <div class="wrap footer-inner">
+        <span>resnyn · MIT licensed · local-first</span>
+        <span>
+          <a href="https://github.com/akankshyam07/resnyn" rel="noreferrer">GitHub</a> ·
+          <a href="https://github.com/akankshyam07/resnyn/blob/main/ROADMAP.md" rel="noreferrer">Roadmap</a> ·
+          <a href="https://github.com/akankshyam07/resnyn/issues" rel="noreferrer">Issues</a>
+        </span>
       </div>
-      <nav aria-label="Footer navigation">
-        <a href="https://github.com/S-3-ai/resnyn" target="_blank" rel="noreferrer">GitHub</a>
-        <a href="#get-started">Setup Guide</a>
-        <a href="https://github.com/S-3-ai/resnyn/blob/main/LICENSE" target="_blank" rel="noreferrer">License</a>
-      </nav>
     </footer>
 
-    <script src="./script.js"></script>
+    <script src="./script.js" defer></script>
   </body>
 </html>
