@@ -1,16 +1,34 @@
 # Development
 
-This document describes the current codebase structure.
+This document describes the current codebase structure. All package code lives under
+`src/resnyn/`; paths below are relative to it unless they start with `tests/`.
+
+## Install
+
+```bash
+pip install -e ".[dev]"   # core + every extra + pytest/ruff
+```
+
+The core package depends only on `fastmcp` and `python-dotenv`. Each optional
+dependency belongs to an extra (`search`, `video`, `docx`, `notion`, `diagrams`,
+`memory`; `all` combines them). Import optional packages inside the function that
+needs them and raise `RuntimeError("... needs: pip install 'resnyn[<extra>]'")` on
+`ImportError`, so the server still imports with only the core installed. Tests patch
+those lazily imported names at their source module, for example
+`patch("tavily.TavilyClient")`.
 
 ## Runtime Flow
 
-The MCP server is defined in `server.py`. resnyn makes no model calls; the host agent
+The MCP server is defined in `server.py`; `main()` runs it, and is what the
+`resnyn-mcp` script and `python -m resnyn` call. resnyn makes no model calls; the host agent
 does all the reasoning.
 
 It exposes:
 
-- `doctor` — checks optional search keys, memory, and the output directory
-- `get_research_history` — lists past v0.1 runs stored in memory
+- `doctor` — checks optional search keys, memory, the output directory, and which
+  extras are installed
+- `get_research_history` — lists past v0.1 runs stored in memory (empty without the
+  `memory` extra)
 
 The v0.1 `research_and_write` and `preview_research_plan` tools were removed in roadmap
 phase 1, together with the planner, research loop, synthesizer and model providers.
@@ -64,17 +82,18 @@ annotate; the host agent reads the transcript itself.
 ## Diagrams
 
 `tools/diagram_generator.py` renders a component map written by the host agent
-(`{"nodes": [...], "edges": [...]}`) to a PNG with the `diagrams` library.
+(`{"nodes": [...], "edges": [...]}`) to a PNG with the `diagrams` library (`diagrams` extra).
 
 ## Document Writing
 
 `tools/write_document.py` renders sections written by the host agent, in the order
-given; it generates nothing. It writes:
+given; it generates nothing. Its entry point is the async `write_document_async()`.
+It writes:
 
 - Markdown
-- Word document
-- PDF through LibreOffice
-- Notion page
+- Word document (`docx` extra)
+- PDF through LibreOffice (`docx` extra)
+- Notion page (`notion` extra)
 
 PDF can fall back to Word output if LibreOffice is unavailable or conversion fails.
 
@@ -85,7 +104,7 @@ Writer warnings can include PDF fallback and partial Notion append failures.
 
 ## Memory
 
-`memory/store.py` uses ChromaDB under `MEMORY_DIR`, defaulting to:
+`memory/store.py` (`memory` extra) uses ChromaDB under `MEMORY_DIR`, defaulting to:
 
 ```text
 ./memory/db
@@ -111,8 +130,15 @@ pytest tests/test_write_document.py
 pytest tests/test_video_summarize.py
 ```
 
-Static compile check:
+Lint:
 
 ```bash
-python3 -m py_compile server.py config.py agent/*.py tools/*.py memory/*.py templates/*.py
+ruff check .
+```
+
+Core-only import check (what CI runs in a clean environment):
+
+```bash
+pip install -e .
+python -c "import resnyn.server as s; print(s.doctor())"
 ```

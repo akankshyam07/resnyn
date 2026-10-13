@@ -6,11 +6,9 @@ import os
 import uuid
 from datetime import datetime, timezone
 
-import chromadb
-
-import config
-from agent.schemas import ResearchOutput
-from tools.url_safety import safe_source_url
+from resnyn import config
+from resnyn.agent.schemas import ResearchOutput
+from resnyn.tools.url_safety import safe_source_url
 
 logger = logging.getLogger(__name__)
 
@@ -91,6 +89,10 @@ class ResearchMemory:
     """Persistent semantic store for research outputs using ChromaDB."""
 
     def __init__(self) -> None:
+        try:
+            import chromadb
+        except ImportError as exc:
+            raise RuntimeError("Research memory needs: pip install 'resnyn[memory]'") from exc
         os.makedirs(config.MEMORY_DIR, exist_ok=True)
         # Memory holds research content in plaintext on disk — restrict to the owner.
         try:

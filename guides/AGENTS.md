@@ -13,16 +13,16 @@ These instructions are for coding agents working on this repository.
 
 ## Current Commands
 
-Install dependencies:
+Install the package with every extra and the dev tools:
 
 ```bash
-pip install -r requirements.txt
+pip install -e ".[dev]"
 ```
 
 Run the server:
 
 ```bash
-python server.py
+resnyn-mcp          # or: python -m resnyn
 ```
 
 Run tests:
@@ -31,11 +31,15 @@ Run tests:
 pytest
 ```
 
-Run static compile check:
+Run lint:
 
 ```bash
-python3 -m py_compile server.py config.py agent/*.py tools/*.py memory/*.py templates/*.py
+ruff check .
 ```
+
+Package code lives under `src/resnyn/`; import it as `resnyn.<module>`. Optional
+dependencies must be imported lazily and raise an error naming their extra (see
+`guides/DEVELOPMENT.md`).
 
 Check installed dependencies:
 
@@ -64,7 +68,7 @@ The `docs/` folder is reserved for GitHub Pages assets. Do not put project manua
 
 For a failing tool or module:
 
-1. Run `doctor` and check which optional keys are set.
+1. Run `doctor` and check which optional keys are set and which extras are installed.
 2. Check Tavily/Firecrawl/YouTube failures.
 3. Check document renderer warnings, especially PDF fallback.
 4. Check memory read behavior.

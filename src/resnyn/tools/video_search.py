@@ -3,10 +3,8 @@
 import asyncio
 import logging
 
-from googleapiclient.discovery import build
-
-import config
-from agent.schemas import VideoResult
+from resnyn import config
+from resnyn.agent.schemas import VideoResult
 
 logger = logging.getLogger(__name__)
 
@@ -16,6 +14,10 @@ async def search(query: str, max_results: int = 5) -> list[VideoResult]:
     logger.debug("video_search.search query=%r max_results=%d", query, max_results)
     if not config.YOUTUBE_API_KEY:
         raise ValueError("YOUTUBE_API_KEY is not set")
+    try:
+        from googleapiclient.discovery import build
+    except ImportError as exc:
+        raise RuntimeError("Video search needs: pip install 'resnyn[video]'") from exc
     try:
         def _call() -> list[VideoResult]:
             youtube = build("youtube", "v3", developerKey=config.YOUTUBE_API_KEY)

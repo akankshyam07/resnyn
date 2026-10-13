@@ -5,7 +5,7 @@ import os
 import re
 from typing import Any
 
-import config
+from resnyn import config
 
 logger = logging.getLogger(__name__)
 
@@ -181,6 +181,7 @@ def generate(component_map: dict, topic: str, diagram_type: str = "architecture"
     diagram_type:  "component_tree" groups nodes by provider; anything else is a flat graph.
 
     Returns the absolute path to the PNG, or "" if the map is empty or rendering fails.
+    Raises RuntimeError if the diagrams extra is not installed.
     """
     if not component_map or not component_map.get("nodes"):
         logger.debug("diagram_generator: empty component map, skipping")
@@ -189,9 +190,8 @@ def generate(component_map: dict, topic: str, diagram_type: str = "architecture"
     try:
         from diagrams import Diagram
         from diagrams import Edge as DiagramEdge
-    except ImportError:
-        logger.warning("diagram_generator: 'diagrams' library not installed — skipping")
-        return ""
+    except ImportError as exc:
+        raise RuntimeError("Diagrams need: pip install 'resnyn[diagrams]'") from exc
 
     try:
         os.makedirs(config.DEFAULT_OUTPUT_DIR, exist_ok=True)

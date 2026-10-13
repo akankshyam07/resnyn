@@ -3,11 +3,9 @@
 import asyncio
 import logging
 
-from tavily import TavilyClient
-
-import config
-from agent.schemas import SearchResult
-from tools.url_safety import safe_source_url
+from resnyn import config
+from resnyn.agent.schemas import SearchResult
+from resnyn.tools.url_safety import safe_source_url
 
 logger = logging.getLogger(__name__)
 
@@ -17,6 +15,10 @@ async def search(query: str, max_results: int = 5) -> list[SearchResult]:
     logger.debug("web_search.search query=%r max_results=%d", query, max_results)
     if not config.TAVILY_API_KEY:
         raise ValueError("TAVILY_API_KEY is not set")
+    try:
+        from tavily import TavilyClient
+    except ImportError as exc:
+        raise RuntimeError("Web search needs: pip install 'resnyn[search]'") from exc
     try:
         client = TavilyClient(api_key=config.TAVILY_API_KEY)
         response = await asyncio.to_thread(

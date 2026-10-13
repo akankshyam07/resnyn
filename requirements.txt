@@ -1,24 +1,2 @@
-# MCP
-fastmcp>=2.0.0
-
-# Search
-tavily-python>=0.3.0
-firecrawl-py>=1.0.0
-
-# Video
-google-api-python-client>=2.100.0
-youtube-transcript-api>=0.6.0
-yt-dlp>=2024.1.0
-
-# Documents
-python-docx>=1.1.0
-notion-client>=2.2.0
-diagrams>=0.23.0
-graphviz>=0.20.0
-
-# Memory
-chromadb>=0.5.0
-
-# Utils
-python-dotenv>=1.0.0
-nest-asyncio>=1.6.0
+# Dependencies live in pyproject.toml. This installs resnyn with every optional extra.
+-e .[all]

@@ -6,12 +6,12 @@ from typing import TYPE_CHECKING
 from unittest.mock import MagicMock, patch
 
 if TYPE_CHECKING:
-    from memory.store import ResearchMemory
+    from resnyn.memory.store import ResearchMemory
 
 
 def _make_memory(mock_collection: MagicMock) -> ResearchMemory:
     """Build a ResearchMemory with a mocked ChromaDB collection."""
-    from memory.store import ResearchMemory
+    from resnyn.memory.store import ResearchMemory
 
     m = ResearchMemory.__new__(ResearchMemory)
     m._collection = mock_collection
@@ -58,11 +58,11 @@ def test_search_skips_missing_sidecar(tmp_path):
     col.count.return_value = 1
     col.query.return_value = {"ids": [["abc123"]]}
 
-    from memory.store import ResearchMemory
+    from resnyn.memory.store import ResearchMemory
     m = ResearchMemory.__new__(ResearchMemory)
     m._collection = col
 
-    import config
+    from resnyn import config
     with patch.object(config, "MEMORY_DIR", str(tmp_path)):
         result = m.search("query")
 
@@ -97,11 +97,11 @@ def test_list_recent_empty_collection():
 def test_save_calls_collection_add(tmp_path):
     col = MagicMock()
 
-    from memory.store import ResearchMemory
+    from resnyn.memory.store import ResearchMemory
     m = ResearchMemory.__new__(ResearchMemory)
     m._collection = col
 
-    import config
+    from resnyn import config
     with patch.object(config, "MEMORY_DIR", str(tmp_path)):
         m.save(
             {"summary": "test summary", "sources": ["http://example.com"], "key_components": []},

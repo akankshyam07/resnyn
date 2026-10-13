@@ -6,11 +6,9 @@ import logging
 import socket
 from urllib.parse import urlparse
 
-from firecrawl import FirecrawlApp
-
-import config
-from agent.schemas import DeepReadResult
-from tools.url_safety import safe_source_url
+from resnyn import config
+from resnyn.agent.schemas import DeepReadResult
+from resnyn.tools.url_safety import safe_source_url
 
 logger = logging.getLogger(__name__)
 
@@ -118,6 +116,10 @@ async def read(url: str) -> DeepReadResult:
     if not config.FIRECRAWL_API_KEY:
         raise ValueError("FIRECRAWL_API_KEY is not set")
     _validate_public_http_url(url)
+    try:
+        from firecrawl import FirecrawlApp
+    except ImportError as exc:
+        raise RuntimeError("Deep read needs: pip install 'resnyn[search]'") from exc
     try:
         app = FirecrawlApp(api_key=config.FIRECRAWL_API_KEY)
         response = await asyncio.to_thread(

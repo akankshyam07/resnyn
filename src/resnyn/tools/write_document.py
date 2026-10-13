@@ -7,8 +7,8 @@ import re
 import subprocess
 import time
 
-import config
-from agent.schemas import Citation, Section
+from resnyn import config
+from resnyn.agent.schemas import Citation, Section
 
 logger = logging.getLogger(__name__)
 
@@ -53,8 +53,11 @@ def _write_md(sections_content: list[dict], output_path: str) -> None:
 
 
 def _write_docx(sections_content: list[dict], output_path: str, diagram_path: str) -> None:
-    from docx import Document
-    from docx.shared import Inches
+    try:
+        from docx import Document
+        from docx.shared import Inches
+    except ImportError as exc:
+        raise RuntimeError("Word output needs: pip install 'resnyn[docx]'") from exc
 
     doc = Document()
     for s in sections_content:
@@ -114,7 +117,10 @@ def _write_notion(
             "Invalid notion_parent_id: expected a 32-character hex ID or a hyphenated "
             "UUID. Check the parent page ID copied from Notion."
         )
-    from notion_client import Client
+    try:
+        from notion_client import Client
+    except ImportError as exc:
+        raise RuntimeError("Notion output needs: pip install 'resnyn[notion]'") from exc
 
     notion = Client(auth=config.NOTION_API_KEY)
     warnings: list[str] = []
@@ -262,31 +268,3 @@ async def write_document_async(
 
     logger.info("write_document: written to %s", path)
     return path, warnings
-
-
-def write_document(
-    sections: list[Section],
-    topic: str,
-    doc_type: str | None = None,
-    output_format: str | None = None,
-    output_destination: str | None = None,
-    notion_parent_id: str | None = None,
-    citations: list[Citation] | None = None,
-    diagram_path: str = "",
-) -> tuple[str, list[str]]:
-    """
-    Sync entry point for scripts.
-    Safe to call from both sync and async contexts via nest_asyncio.
-    Returns (output_path_or_url, warnings).
-    """
-    try:
-        asyncio.get_running_loop()
-        import nest_asyncio
-        nest_asyncio.apply()
-    except RuntimeError:
-        pass
-
-    return asyncio.run(write_document_async(
-        sections, topic, doc_type, output_format, output_destination, notion_parent_id,
-        citations, diagram_path,
-    ))

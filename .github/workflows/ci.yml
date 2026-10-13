@@ -46,7 +46,7 @@ jobs:
         run: ruff check .
 
   install-check:
-    name: pip install -e .
+    name: core-only install
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -56,8 +56,8 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install package
+      - name: Install package (core only, no extras)
         run: pip install -e .
 
-      - name: Verify package import
-        run: python -c "import server; assert server.mcp"
+      - name: Verify core-only import
+        run: python -c "import resnyn.server as s; assert s.mcp"

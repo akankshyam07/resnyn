@@ -53,8 +53,8 @@ the agent's own plan, and resnyn adds nothing to your bill.
 ### Design principles
 
 - **Host agent is the model.** No LLM calls and no LLM keys in resnyn.
-- **Free by default.** Built-in sources need no key. Paid search (Tavily, Firecrawl)
-  becomes an optional plug-in that stays off unless you set a key.
+- **Free by default.** Built-in sources need no key. Hosted search (Tavily, Firecrawl,
+  both with free tiers) is an optional extra that stays off unless you set a key.
 - **Every run is an artifact.** Inspect it, replay it offline from cache, diff it.
 - **Claims are grounded in passages,** not just URLs.
 - **Strategies are playbooks** that you can swap and compare.
@@ -70,7 +70,7 @@ server now exposes only tools that need no model:
 
 | Tool | Status |
 |---|---|
-| `doctor` | checks optional search keys, memory and the output directory |
+| `doctor` | checks optional search keys, memory, the output directory and installed extras |
 | `get_research_history` | lists past v0.1 runs from memory; moves onto run directories later |
 
 `research_and_write` and `preview_research_plan` are gone; their research loop returns
@@ -98,7 +98,7 @@ to evaluate changes. The full audit is in
 | Phase | Goal |
 |---|---|
 | 0 | Honest baseline: audit, this README, new site, model keys removed |
-| 1 | Remove server-side models *(done)*; `src/` layout, light core with optional extras |
+| 1 | Remove server-side models, `src/` layout, light core with optional extras *(done)* |
 | 2 | Run directories, evidence ledger, quote checks, free sources, offline replay |
 | 3 | Playbooks as MCP prompts, a Claude Code skill and Codex `AGENTS.md` guidance |
 | 4 | Claim-linked reports (MD / JSON core, DOCX / Notion extras), `resnyn` CLI |
@@ -110,18 +110,35 @@ to evaluate changes. The full audit is in
 ```bash
 git clone https://github.com/akankshyam07/resnyn
 cd resnyn
-pip install -e ".[dev]"
-pytest          # every external call is mocked; no keys needed
+pip install -e ".[dev]"   # core + every extra + pytest/ruff
+pytest                    # every external call is mocked; no keys needed
 ruff check .
 ```
 
+The core install (`pip install -e .`) needs only `fastmcp` and `python-dotenv`.
+Everything else is an optional extra:
+
+| Extra | Installs | Enables |
+|---|---|---|
+| `search` | tavily-python, firecrawl-py | Tavily search and Firecrawl page reading (both have free tiers) |
+| `video` | google-api-python-client, youtube-transcript-api, yt-dlp | YouTube search and transcripts |
+| `docx` | python-docx | DOCX output (PDF also needs LibreOffice) |
+| `notion` | notion-client | Notion output |
+| `diagrams` | diagrams, graphviz | diagram rendering (also needs the Graphviz binary) |
+| `memory` | chromadb | `get_research_history` and the memory store |
+| `all` | all of the above | |
+
+For example `pip install -e ".[search,memory]"`. A tool whose extra is missing raises an
+error naming the extra to install, and `doctor` lists which extras are present.
+
 Connecting the server to an MCP client (today it exposes only `doctor` and
-`get_research_history`):
+`get_research_history`). Installing the package puts a `resnyn-mcp` command on your
+PATH; `python -m resnyn` does the same thing.
 
 ```json
 {
   "mcpServers": {
-    "resnyn": { "command": "python3", "args": ["/absolute/path/to/resnyn/server.py"] }
+    "resnyn": { "command": "resnyn-mcp" }
   }
 }
 ```
@@ -130,19 +147,22 @@ Codex (`~/.codex/config.toml`):
 
 ```toml
 [mcp_servers.resnyn]
-command = "python3"
-args = ["/absolute/path/to/resnyn/server.py"]
+command = "resnyn-mcp"
 ```
 
-Current layout (phase 1 moves this under `src/resnyn/`):
+If the client can't find `resnyn-mcp` on its PATH (for example, it's installed in a
+virtualenv), use its full path, or `"command": "/path/to/venv/bin/python", "args": ["-m", "resnyn"]`.
+
+Current layout:
 
 ```
-server.py        MCP tools
-config.py        env loading (no model keys)
-agent/           untrusted-content sanitising, schemas
-tools/           search, deep read, video transcripts, diagram and document renderers, URL safety
-templates/       v0.1 section definitions per doc type (not used by the renderer)
-memory/          ChromaDB store of past runs
+src/resnyn/
+  server.py      MCP tools; main() runs the server (resnyn-mcp, python -m resnyn)
+  config.py      env loading (no model keys)
+  agent/         untrusted-content sanitising, schemas
+  tools/         search, deep read, video transcripts, diagram and document renderers, URL safety
+  templates/     v0.1 section definitions per doc type (not used by the renderer)
+  memory/        ChromaDB store of past runs
 tests/           pytest suite
 docs/            GitHub Pages site
 guides/          setup, development, troubleshooting, agent notes

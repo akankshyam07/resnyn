@@ -4,37 +4,47 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "resnyn"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Keyless MCP research harness for host agents such as Claude Code and Codex"
 requires-python = ">=3.11"
 dependencies = [
     "fastmcp>=2.0.0",
+    "python-dotenv>=1.0.0",
+]
+
+[project.optional-dependencies]
+search = [
     "tavily-python>=0.3.0",
     "firecrawl-py>=1.0.0",
+]
+video = [
     "google-api-python-client>=2.100.0",
     "youtube-transcript-api>=0.6.0",
     "yt-dlp>=2024.1.0",
-    "python-docx>=1.1.0",
-    "notion-client>=2.2.0",
+]
+docx = ["python-docx>=1.1.0"]
+notion = ["notion-client>=2.2.0"]
+diagrams = [
     "diagrams>=0.23.0",
     "graphviz>=0.20.0",
-    "chromadb>=0.5.0",
-    "python-dotenv>=1.0.0",
-    "nest-asyncio>=1.6.0",
 ]
-
-[tool.setuptools]
-py-modules = ["server", "config"]
-
-[tool.setuptools.packages.find]
-include = ["agent*", "memory*", "tools*", "templates*"]
-
-[project.optional-dependencies]
+memory = ["chromadb>=0.5.0"]
+all = ["resnyn[search,video,docx,notion,diagrams,memory]"]
 dev = [
+    "resnyn[all]",
     "pytest>=8.0",
     "pytest-asyncio>=0.23",
     "ruff>=0.4",
 ]
+
+[project.scripts]
+resnyn-mcp = "resnyn.server:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "resnyn.__version__"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
