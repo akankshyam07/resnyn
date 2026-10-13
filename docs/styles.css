@@ -415,6 +415,8 @@ code {
   border: 1px solid var(--line); color: var(--ink-3);
 }
 .tag-active { border-color: var(--accent-line); color: var(--accent); }
+.tag-done { border-color: var(--line-strong); color: var(--ink-2); }
+.phase.is-done .phase-n { color: var(--ink-2); }
 
 /* ── connect ──────────────────────────────────────────────────────────── */
 

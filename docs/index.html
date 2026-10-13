@@ -27,7 +27,7 @@
     />
     <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css" />
     <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css" />
-    <link rel="stylesheet" href="./styles.css?v=3" />
+    <link rel="stylesheet" href="./styles.css?v=4" />
     <script>
       document.documentElement.classList.add("js");
       try {
@@ -288,11 +288,11 @@
             <h3>Honest baseline</h3>
             <p>Audit the code, rewrite the README and this site, remove model keys, tag v0.1.</p>
           </li>
-          <li class="phase is-active">
+          <li class="phase is-done">
             <span class="phase-n">1</span>
-            <span class="tag tag-active">In progress</span>
+            <span class="tag tag-done">Done</span>
             <h3>Remove server-side models</h3>
-            <p>Model code deleted and the old tools retired. Next: a <code>src/</code> layout with a light core and optional extras.</p>
+            <p>Model code deleted, old tools retired, a <code>src/</code> layout with a light core and optional extras.</p>
           </li>
           <li class="phase">
             <span class="phase-n">2</span>
@@ -348,24 +348,21 @@
               <button class="copy" type="button" data-copy="#install-cmds">Copy</button>
 <pre id="install-cmds"><code>git clone https://github.com/akankshyam07/resnyn
 cd resnyn
-pip install -e .</code></pre>
+pip install -e .            <span class="c"># light core</span>
+pip install -e ".[all]"     <span class="c"># or with every extra</span></code></pre>
             </figure>
             <figure class="code tab-panel" role="tabpanel" id="panel-claude" aria-labelledby="tab-claude" hidden>
               <button class="copy" type="button" data-copy="#mcp-config">Copy</button>
 <pre id="mcp-config"><code>{
   "mcpServers": {
-    "resnyn": {
-      "command": "python3",
-      "args": ["/absolute/path/to/resnyn/server.py"]
-    }
+    "resnyn": { "command": "resnyn-mcp" }
   }
 }</code></pre>
             </figure>
             <figure class="code tab-panel" role="tabpanel" id="panel-codex" aria-labelledby="tab-codex" hidden>
               <button class="copy" type="button" data-copy="#codex-config">Copy</button>
 <pre id="codex-config"><code>[mcp_servers.resnyn]
-command = "python3"
-args = ["/absolute/path/to/resnyn/server.py"]</code></pre>
+command = "resnyn-mcp"</code></pre>
             </figure>
           </div>
         </div>
@@ -400,6 +397,6 @@ ruff check .</code></pre>
       </div>
     </footer>
 
-    <script src="./script.js?v=3" defer></script>
+    <script src="./script.js?v=4" defer></script>
   </body>
 </html>
