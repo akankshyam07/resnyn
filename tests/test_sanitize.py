@@ -1,6 +1,6 @@
 """Tests for agent/sanitize.py — untrusted-content hardening for LLM prompts."""
 
-from agent.sanitize import (
+from resnyn.agent.sanitize import (
     UNTRUSTED_PREAMBLE,
     strip_injection_markers,
     wrap_untrusted,

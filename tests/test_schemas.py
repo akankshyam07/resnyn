@@ -4,7 +4,7 @@
 # ── TypedDict shapes ──────────────────────────────────────────────────────────
 
 def test_citation_fields():
-    from agent.schemas import Citation
+    from resnyn.agent.schemas import Citation
     c: Citation = {
         "claim": "Some factual statement",
         "source_url": "https://example.com",
@@ -15,7 +15,7 @@ def test_citation_fields():
 
 
 def test_research_output_has_citations_field():
-    from agent.schemas import ResearchOutput
+    from resnyn.agent.schemas import ResearchOutput
     output: ResearchOutput = {
         "summary": "s",
         "problem_statement": "p",
@@ -38,13 +38,13 @@ def test_research_output_has_citations_field():
 
 
 def test_section_fields():
-    from agent.schemas import Section
+    from resnyn.agent.schemas import Section
     s: Section = {"name": "Overview", "content": "Host-written prose."}
     assert s["name"] == "Overview"
 
 
 def test_write_result_fields():
-    from agent.schemas import WriteResult
+    from resnyn.agent.schemas import WriteResult
     r: WriteResult = {"path": "/tmp/out.md", "warnings": []}
     assert r["path"] == "/tmp/out.md"
 
@@ -75,7 +75,7 @@ def _minimal_data(**overrides) -> dict:
 
 
 def test_validate_output_accepts_valid_citations():
-    from memory.store import _validate_output
+    from resnyn.memory.store import _validate_output
     data = _minimal_data(citations=[
         {"claim": "Fact A", "source_url": "https://example.com/a", "source_title": "Page A"},
     ])
@@ -85,7 +85,7 @@ def test_validate_output_accepts_valid_citations():
 
 
 def test_validate_output_strips_secret_url_parts_from_sources_and_citations():
-    from memory.store import _validate_output
+    from resnyn.memory.store import _validate_output
 
     data = _minimal_data(
         sources=["https://user:pass@example.com/a?token=secret#frag"],
@@ -106,7 +106,7 @@ def test_validate_output_strips_secret_url_parts_from_sources_and_citations():
 
 def test_validate_output_drops_citation_with_unknown_url():
     """A citation whose source_url is not in sources must be silently dropped."""
-    from memory.store import _validate_output
+    from resnyn.memory.store import _validate_output
     data = _minimal_data(citations=[
         {"claim": "Valid", "source_url": "https://example.com/a", "source_title": "A"},
         {"claim": "Hallucinated", "source_url": "https://hallucinated.com/x", "source_title": "X"},
@@ -117,7 +117,7 @@ def test_validate_output_drops_citation_with_unknown_url():
 
 
 def test_validate_output_drops_citation_with_empty_claim():
-    from memory.store import _validate_output
+    from resnyn.memory.store import _validate_output
     data = _minimal_data(citations=[
         {"claim": "", "source_url": "https://example.com/a", "source_title": "A"},
         {"claim": "Real claim", "source_url": "https://example.com/b", "source_title": "B"},
@@ -129,7 +129,7 @@ def test_validate_output_drops_citation_with_empty_claim():
 
 def test_validate_output_drops_malformed_citation():
     """A non-dict citation entry must be silently dropped."""
-    from memory.store import _validate_output
+    from resnyn.memory.store import _validate_output
     data = _minimal_data(citations=["not a dict", 42])
     result = _validate_output(data)
     assert result["citations"] == []
@@ -137,7 +137,7 @@ def test_validate_output_drops_malformed_citation():
 
 def test_validate_output_tolerates_missing_citations_field():
     """citations is new — old responses that omit it must not raise."""
-    from memory.store import _validate_output
+    from resnyn.memory.store import _validate_output
     data = _minimal_data()
     del data["citations"]
     result = _validate_output(data)
@@ -145,7 +145,7 @@ def test_validate_output_tolerates_missing_citations_field():
 
 
 def test_validate_output_coerces_null_citations_to_empty_list():
-    from memory.store import _validate_output
+    from resnyn.memory.store import _validate_output
     data = _minimal_data(citations=None)
     result = _validate_output(data)
     assert result["citations"] == []

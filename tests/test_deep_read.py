@@ -7,14 +7,14 @@ import pytest
 
 
 def test_validate_public_http_url_accepts_public_hostname_with_mocked_dns():
-    from tools.deep_read import _validate_public_http_url
+    from resnyn.tools.deep_read import _validate_public_http_url
 
-    with patch("tools.deep_read._resolve_hostname", return_value=["93.184.216.34"]):
+    with patch("resnyn.tools.deep_read._resolve_hostname", return_value=["93.184.216.34"]):
         _validate_public_http_url("https://example.com/path?token=secret")
 
 
 def test_redact_url_for_log_strips_userinfo_query_and_fragment():
-    from tools.deep_read import _redact_url_for_log
+    from resnyn.tools.deep_read import _redact_url_for_log
 
     assert (
         _redact_url_for_log("https://user:pass@example.com:8443/path?token=secret#frag")
@@ -38,16 +38,16 @@ def test_redact_url_for_log_strips_userinfo_query_and_fragment():
     ],
 )
 def test_validate_public_http_url_rejects_unsafe_urls(url):
-    from tools.deep_read import _validate_public_http_url
+    from resnyn.tools.deep_read import _validate_public_http_url
 
     with pytest.raises(ValueError):
         _validate_public_http_url(url)
 
 
 def test_validate_public_http_url_rejects_hostname_resolving_to_private_ip():
-    from tools.deep_read import _validate_public_http_url
+    from resnyn.tools.deep_read import _validate_public_http_url
 
-    with patch("tools.deep_read._resolve_hostname", return_value=["93.184.216.34", "10.0.0.2"]):
+    with patch("resnyn.tools.deep_read._resolve_hostname", return_value=["93.184.216.34", "10.0.0.2"]):
         with pytest.raises(ValueError, match="Private"):
             _validate_public_http_url("https://example.com")
 
@@ -55,20 +55,20 @@ def test_validate_public_http_url_rejects_hostname_resolving_to_private_ip():
 def test_validate_public_http_url_rejects_unresolved_hostname():
     import socket
 
-    from tools.deep_read import _validate_public_http_url
+    from resnyn.tools.deep_read import _validate_public_http_url
 
-    with patch("tools.deep_read._resolve_hostname", side_effect=socket.gaierror):
+    with patch("resnyn.tools.deep_read._resolve_hostname", side_effect=socket.gaierror):
         with pytest.raises(ValueError, match="resolved"):
             _validate_public_http_url("https://example.com")
 
 
 @pytest.mark.asyncio
 async def test_read_does_not_call_firecrawl_for_unsafe_url():
-    from tools.deep_read import read
+    from resnyn.tools.deep_read import read
 
     with (
-        patch("tools.deep_read.config") as mock_config,
-        patch("tools.deep_read.FirecrawlApp") as mock_firecrawl,
+        patch("resnyn.tools.deep_read.config") as mock_config,
+        patch("firecrawl.FirecrawlApp") as mock_firecrawl,
     ):
         mock_config.FIRECRAWL_API_KEY = "stub"
         with pytest.raises(ValueError):
@@ -79,7 +79,7 @@ async def test_read_does_not_call_firecrawl_for_unsafe_url():
 
 @pytest.mark.asyncio
 async def test_read_uses_mocked_firecrawl_for_safe_url():
-    from tools.deep_read import read
+    from resnyn.tools.deep_read import read
 
     response = SimpleNamespace(
         markdown="# Page",
@@ -93,9 +93,9 @@ async def test_read_uses_mocked_firecrawl_for_safe_url():
     mock_app.scrape_url.return_value = response
 
     with (
-        patch("tools.deep_read.config") as mock_config,
-        patch("tools.deep_read._resolve_hostname", return_value=["93.184.216.34"]),
-        patch("tools.deep_read.FirecrawlApp", return_value=mock_app),
+        patch("resnyn.tools.deep_read.config") as mock_config,
+        patch("resnyn.tools.deep_read._resolve_hostname", return_value=["93.184.216.34"]),
+        patch("firecrawl.FirecrawlApp", return_value=mock_app),
     ):
         mock_config.FIRECRAWL_API_KEY = "stub"
         result = await read("https://example.com/start?api_key=secret#frag")
@@ -114,7 +114,7 @@ async def test_read_uses_mocked_firecrawl_for_safe_url():
 
 @pytest.mark.asyncio
 async def test_read_rejects_unsafe_final_url_from_firecrawl_metadata():
-    from tools.deep_read import read
+    from resnyn.tools.deep_read import read
 
     response = SimpleNamespace(
         markdown="# Page",
@@ -128,9 +128,9 @@ async def test_read_rejects_unsafe_final_url_from_firecrawl_metadata():
     mock_app.scrape_url.return_value = response
 
     with (
-        patch("tools.deep_read.config") as mock_config,
-        patch("tools.deep_read._resolve_hostname", return_value=["93.184.216.34"]),
-        patch("tools.deep_read.FirecrawlApp", return_value=mock_app),
+        patch("resnyn.tools.deep_read.config") as mock_config,
+        patch("resnyn.tools.deep_read._resolve_hostname", return_value=["93.184.216.34"]),
+        patch("firecrawl.FirecrawlApp", return_value=mock_app),
     ):
         mock_config.FIRECRAWL_API_KEY = "stub"
         with pytest.raises(ValueError):
@@ -139,7 +139,7 @@ async def test_read_rejects_unsafe_final_url_from_firecrawl_metadata():
 
 @pytest.mark.asyncio
 async def test_read_strips_secret_query_when_final_url_unavailable():
-    from tools.deep_read import read
+    from resnyn.tools.deep_read import read
 
     response = SimpleNamespace(
         markdown="# Page",
@@ -149,9 +149,9 @@ async def test_read_strips_secret_query_when_final_url_unavailable():
     mock_app.scrape_url.return_value = response
 
     with (
-        patch("tools.deep_read.config") as mock_config,
-        patch("tools.deep_read._resolve_hostname", return_value=["93.184.216.34"]),
-        patch("tools.deep_read.FirecrawlApp", return_value=mock_app),
+        patch("resnyn.tools.deep_read.config") as mock_config,
+        patch("resnyn.tools.deep_read._resolve_hostname", return_value=["93.184.216.34"]),
+        patch("firecrawl.FirecrawlApp", return_value=mock_app),
     ):
         mock_config.FIRECRAWL_API_KEY = "stub"
         result = await read("https://user:pass@example.com/start?api_key=secret#frag")

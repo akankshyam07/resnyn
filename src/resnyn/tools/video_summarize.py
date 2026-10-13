@@ -9,11 +9,9 @@ import subprocess
 from typing import Any
 from urllib.parse import urlparse
 
-from youtube_transcript_api import NoTranscriptFound, TranscriptsDisabled, YouTubeTranscriptApi
-
-import config
-from agent.sanitize import wrap_untrusted
-from agent.schemas import KeyMoment, VideoTranscript
+from resnyn import config
+from resnyn.agent.sanitize import wrap_untrusted
+from resnyn.agent.schemas import KeyMoment, VideoTranscript
 
 logger = logging.getLogger(__name__)
 
@@ -135,6 +133,14 @@ async def fetch_transcript(url: str, extract_frames: bool = False) -> VideoTrans
     5 evenly-spaced transcript segments; extract_frames=True also saves a frame for each.
     """
     logger.debug("video_summarize.fetch_transcript url=%r extract_frames=%s", url, extract_frames)
+    try:
+        from youtube_transcript_api import (
+            NoTranscriptFound,
+            TranscriptsDisabled,
+            YouTubeTranscriptApi,
+        )
+    except ImportError as exc:
+        raise RuntimeError("Video transcripts need: pip install 'resnyn[video]'") from exc
     try:
         video_id = _extract_video_id(url)
 

@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from tools.video_summarize import (
+from resnyn.tools.video_summarize import (
     _extract_video_id,
     _format_duration,
     _format_timestamp,
@@ -17,7 +17,7 @@ def test_json_is_importable_from_module():
     """Regression: json must be imported at module level."""
     import json as stdlib_json
 
-    import tools.video_summarize as mod
+    import resnyn.tools.video_summarize as mod
     assert hasattr(mod, "json"), "json must be imported in video_summarize"
     assert mod.json is stdlib_json
 
@@ -67,7 +67,7 @@ def test_format_timestamp_delegates_to_format_duration():
 @pytest.mark.asyncio
 async def test_get_metadata_returns_empty_when_ytdlp_fails():
     """yt-dlp failure must not crash — _get_metadata returns safe defaults."""
-    from tools.video_summarize import _get_metadata
+    from resnyn.tools.video_summarize import _get_metadata
 
     with patch("subprocess.run", side_effect=FileNotFoundError("yt-dlp not found")):
         result = await _get_metadata("abc123")
@@ -77,7 +77,7 @@ async def test_get_metadata_returns_empty_when_ytdlp_fails():
 
 @pytest.mark.asyncio
 async def test_get_metadata_returns_empty_on_nonzero_returncode():
-    from tools.video_summarize import _get_metadata
+    from resnyn.tools.video_summarize import _get_metadata
 
     mock_result = MagicMock()
     mock_result.returncode = 1
@@ -96,7 +96,7 @@ async def test_fetch_transcript_raises_runtime_error_on_no_transcript():
     """TranscriptsDisabled must surface as a clear RuntimeError, not a raw library error."""
     from youtube_transcript_api import TranscriptsDisabled
 
-    from tools.video_summarize import fetch_transcript
+    from resnyn.tools.video_summarize import fetch_transcript
 
     def _raise_disabled(*a, **kw):
         raise TranscriptsDisabled("dQw4w9WgXcQ")
@@ -107,8 +107,8 @@ async def test_fetch_transcript_raises_runtime_error_on_no_transcript():
     mock_api.return_value = mock_api_instance
 
     with (
-        patch("tools.video_summarize.YouTubeTranscriptApi", mock_api),
-        patch("tools.video_summarize._get_metadata", new=AsyncMock(return_value={"title": "T", "duration": 60, "uploader": ""})),
+        patch("youtube_transcript_api.YouTubeTranscriptApi", mock_api),
+        patch("resnyn.tools.video_summarize._get_metadata", new=AsyncMock(return_value={"title": "T", "duration": 60, "uploader": ""})),
     ):
         with pytest.raises(RuntimeError, match="No transcript available"):
             await fetch_transcript("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
@@ -118,7 +118,7 @@ async def test_fetch_transcript_raises_runtime_error_on_no_transcript():
 async def test_fetch_transcript_raises_runtime_error_on_no_transcript_found():
     from youtube_transcript_api import NoTranscriptFound
 
-    from tools.video_summarize import fetch_transcript
+    from resnyn.tools.video_summarize import fetch_transcript
 
     mock_api = MagicMock()
     mock_api_instance = MagicMock()
@@ -126,8 +126,8 @@ async def test_fetch_transcript_raises_runtime_error_on_no_transcript_found():
     mock_api.return_value = mock_api_instance
 
     with (
-        patch("tools.video_summarize.YouTubeTranscriptApi", mock_api),
-        patch("tools.video_summarize._get_metadata", new=AsyncMock(return_value={"title": "T", "duration": 60, "uploader": ""})),
+        patch("youtube_transcript_api.YouTubeTranscriptApi", mock_api),
+        patch("resnyn.tools.video_summarize._get_metadata", new=AsyncMock(return_value={"title": "T", "duration": 60, "uploader": ""})),
     ):
         with pytest.raises(RuntimeError, match="No transcript available"):
             await fetch_transcript("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
@@ -138,7 +138,7 @@ async def test_fetch_transcript_raises_runtime_error_on_no_transcript_found():
 @pytest.mark.asyncio
 async def test_extract_frames_cleans_up_tmp_video_on_ffmpeg_failure(tmp_path):
     """The downloaded .mp4 must be removed even when ffmpeg fails mid-extraction."""
-    from tools.video_summarize import _extract_frames
+    from resnyn.tools.video_summarize import _extract_frames
 
     video_id = "testvid123"
     tmp_video = tmp_path / f"{video_id}.mp4"
@@ -169,7 +169,7 @@ async def test_extract_frames_cleans_up_tmp_video_on_ffmpeg_failure(tmp_path):
 @pytest.mark.asyncio
 async def test_extract_frames_cleans_up_tmp_on_download_failure(tmp_path):
     """Even if yt-dlp fails, no tmp file should be left behind."""
-    from tools.video_summarize import _extract_frames
+    from resnyn.tools.video_summarize import _extract_frames
 
     video_id = "failedvid"
     tmp_video = tmp_path / f"{video_id}.mp4"
@@ -186,7 +186,7 @@ async def test_extract_frames_cleans_up_tmp_on_download_failure(tmp_path):
 @pytest.mark.asyncio
 async def test_fetch_transcript_returns_wrapped_transcript_without_model_calls():
     """The transcript comes back whole and wrapped as untrusted content."""
-    from tools.video_summarize import fetch_transcript
+    from resnyn.tools.video_summarize import fetch_transcript
 
     mock_api = MagicMock()
     mock_api_instance = MagicMock()
@@ -198,8 +198,8 @@ async def test_fetch_transcript_returns_wrapped_transcript_without_model_calls()
     url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
 
     with (
-        patch("tools.video_summarize.YouTubeTranscriptApi", mock_api),
-        patch("tools.video_summarize._get_metadata", new=AsyncMock(return_value={"title": "T", "duration": 90, "uploader": ""})),
+        patch("youtube_transcript_api.YouTubeTranscriptApi", mock_api),
+        patch("resnyn.tools.video_summarize._get_metadata", new=AsyncMock(return_value={"title": "T", "duration": 90, "uploader": ""})),
     ):
         result = await fetch_transcript(url)
 

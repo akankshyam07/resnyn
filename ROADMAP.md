@@ -61,8 +61,9 @@ retrieved, and a test suite that mocks every external call.
    through tool calls.
 2. **Free by default.** Built-in sources use free endpoints that need no key (plain HTTP
    fetch, arXiv, OpenAlex, Crossref, Semantic Scholar's public tier, local files) or
-   evidence the host agent got with its own web tools. Paid search APIs are optional
-   plug-ins and stay off unless you configure them.
+   evidence the host agent got with its own web tools. Hosted search APIs (Tavily,
+   Firecrawl; both have free tiers) are optional extras and stay off unless you
+   configure them.
 3. **Every run is an artifact.** A run directory holds the question, the playbook used,
    every source and passage, every claim with its evidence, the full tool-call trace,
    and the report.
@@ -77,7 +78,7 @@ retrieved, and a test suite that mocks every external call.
 6. **Measurable.** An eval runner drives the host agent in headless mode over task sets
    and scores runs from their ledgers.
 7. **Light core.** `pip install resnyn` gives the MCP server, ledger, free sources and
-   Markdown/JSON reports. DOCX, Notion, paid search and vector memory are extras.
+   Markdown/JSON reports. DOCX, Notion, hosted search and vector memory are extras.
 
 ## 4. Target architecture
 
@@ -152,7 +153,7 @@ runs/2026-10-12T14-03_pgvector-vs-pinecone/
 1. The host agent calls `start_run(question, playbook="iterative")` and gets the
    playbook text back.
 2. It searches with free sources (`search_arxiv`, `search_openalex`, …), its own web
-   search, or an optional paid plug-in, and stores what it reads with `fetch(url)` or
+   search, or an optional hosted-search extra, and stores what it reads with `fetch(url)` or
    `add_source(url, title, text)`.
 3. It calls `find_passages(doc_id, query)` to get exact spans, then
    `add_claim(text, passage_ids, quote)`.
@@ -173,19 +174,23 @@ Each phase ends with a working, tested project and a changelog entry.
 - [x] Remove model-provider keys from `.env.example` and from the setup instructions.
 - [ ] Tag the current state as `v0.1.0` so the old pipeline stays reachable.
 
-### Phase 1: Remove server-side models
-- Delete `providers/`, the model factories in `config.py`, `agent/planner.py`,
+### Phase 1: Remove server-side models *(done)*
+- [x] Delete `providers/`, the model factories in `config.py`, `agent/planner.py`,
   `agent/synthesizer.py`, `agent/json_utils.py`, the cost table and `RunUsage`.
-- Retire `research_and_write` and `preview_research_plan`. Their behaviour moves into
+- [x] Retire `research_and_write` and `preview_research_plan`. Their behaviour moves into
   the `iterative` playbook, which the host agent follows.
-- Remove LLM section-writing from `tools/write_document.py`; it becomes a deterministic
+- [x] Remove LLM section-writing from `tools/write_document.py`; it becomes a deterministic
   renderer over host-written sections.
-- Drop vision frame annotation from the video track (it needed a vision model); keep
+- [x] Drop vision frame annotation from the video track (it needed a vision model); keep
   transcript fetching as an optional extra.
-- Move to a `src/resnyn/` layout, async throughout, no `nest_asyncio`.
-- Split dependencies: core (MCP, httpx, pydantic) plus extras `[docx]`, `[notion]`,
-  `[video]`, `[memory]`, `[paid-search]`.
-- Port tests; keep the untrusted-content sanitiser for text returned to the host.
+- [x] Move to a `src/resnyn/` layout, async throughout, no `nest_asyncio`. The server runs
+  as `resnyn-mcp` or `python -m resnyn`; the bare `resnyn` command is kept for the
+  phase 4 CLI.
+- [x] Split dependencies: core (`fastmcp`, `python-dotenv`; httpx and pydantic arrive
+  through fastmcp) plus extras `[search]` (Tavily and Firecrawl, both with free tiers),
+  `[video]`, `[docx]`, `[notion]`, `[diagrams]`, `[memory]`, and `[all]`. Optional
+  imports are lazy and name the extra to install; `doctor` reports installed extras.
+- [x] Port tests; keep the untrusted-content sanitiser for text returned to the host.
 
 ### Phase 2: Runs, ledger and free sources
 - `RunDirectory`, `manifest.json`, `trace.jsonl`; every MCP call is logged.
@@ -193,8 +198,8 @@ Each phase ends with a working, tested project and a changelog entry.
 - Deterministic quote checking; `find_passages` returns exact spans with offsets.
 - Free sources: HTTP fetch with readability extraction, arXiv, OpenAlex, Crossref,
   Semantic Scholar, local files, and `add_source` for host-fetched content.
-- Tavily and Firecrawl move to an optional extra and are used only when their keys are
-  set.
+- Tavily and Firecrawl (already in the `[search]` extra) are used only when their keys
+  are set.
 - Content-addressed cache so `resnyn replay <run>` works offline.
 
 ### Phase 3: Playbooks and host integration

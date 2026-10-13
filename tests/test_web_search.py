@@ -7,7 +7,7 @@ import pytest
 
 @pytest.mark.asyncio
 async def test_search_strips_credentials_query_and_fragment_from_result_urls():
-    from tools.web_search import search
+    from resnyn.tools.web_search import search
 
     mock_client = MagicMock()
     mock_client.search.return_value = {
@@ -22,8 +22,8 @@ async def test_search_strips_credentials_query_and_fragment_from_result_urls():
     }
 
     with (
-        patch("tools.web_search.config") as mock_config,
-        patch("tools.web_search.TavilyClient", return_value=mock_client),
+        patch("resnyn.tools.web_search.config") as mock_config,
+        patch("tavily.TavilyClient", return_value=mock_client),
     ):
         mock_config.TAVILY_API_KEY = "stub"
         results = await search("query")

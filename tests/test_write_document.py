@@ -17,7 +17,7 @@ _SECTIONS = [{"name": "Overview", "content": "Host-written content."}]
     [{"name": "Intro", "content": None}],
 ])
 def test_validate_sections_rejects_malformed_input(sections):
-    from tools.write_document import _validate_sections
+    from resnyn.tools.write_document import _validate_sections
 
     with pytest.raises(ValueError, match="sections"):
         _validate_sections(sections)
@@ -26,9 +26,9 @@ def test_validate_sections_rejects_malformed_input(sections):
 @pytest.mark.asyncio
 async def test_renders_given_sections_and_citations_verbatim(tmp_path):
     """Sections are written as given, in order, with a deterministic Citations section."""
-    with patch("tools.write_document.config") as mock_config:
+    with patch("resnyn.tools.write_document.config") as mock_config:
         mock_config.DEFAULT_OUTPUT_DIR = str(tmp_path)
-        from tools.write_document import write_document_async
+        from resnyn.tools.write_document import write_document_async
         path, warnings = await write_document_async(
             [{"name": "Intro", "content": "First."}, {"name": "Findings", "content": "Second."}],
             "test topic",
@@ -56,13 +56,13 @@ async def test_renders_given_sections_and_citations_verbatim(tmp_path):
 async def test_pdf_failure_falls_back_to_docx_with_warning(tmp_path):
     """When PDF conversion fails, the function writes a docx and surfaces a warning."""
     with (
-        patch("tools.write_document.config") as mock_config,
-        patch("tools.write_document._write_pdf", side_effect=RuntimeError("LibreOffice not installed")),
-        patch("tools.write_document._write_docx"),
+        patch("resnyn.tools.write_document.config") as mock_config,
+        patch("resnyn.tools.write_document._write_pdf", side_effect=RuntimeError("LibreOffice not installed")),
+        patch("resnyn.tools.write_document._write_docx"),
     ):
         mock_config.DEFAULT_OUTPUT_DIR = str(tmp_path)
 
-        from tools.write_document import write_document_async
+        from resnyn.tools.write_document import write_document_async
         path, warnings = await write_document_async(
             _SECTIONS, "test topic",
             doc_type="research",
@@ -78,7 +78,7 @@ async def test_pdf_failure_falls_back_to_docx_with_warning(tmp_path):
 
 def test_notion_partial_append_returns_warning():
     """If page creates but a later append batch fails, returns (url, warnings) not exception."""
-    from tools.write_document import _write_notion
+    from resnyn.tools.write_document import _write_notion
 
     mock_notion = MagicMock()
     mock_notion.pages.create.return_value = {"id": "page-id-1234"}
@@ -88,7 +88,7 @@ def test_notion_partial_append_returns_warning():
     sections = [{"name": f"Section {i}", "content": "short content"} for i in range(51)]
 
     with (
-        patch("tools.write_document.config") as mock_config,
+        patch("resnyn.tools.write_document.config") as mock_config,
         patch("notion_client.Client", return_value=mock_notion),
     ):
         mock_config.NOTION_API_KEY = "fake-key"
@@ -101,9 +101,9 @@ def test_notion_partial_append_returns_warning():
 
 
 def test_notion_raises_if_no_api_key():
-    from tools.write_document import _write_notion
+    from resnyn.tools.write_document import _write_notion
 
-    with patch("tools.write_document.config") as mock_config:
+    with patch("resnyn.tools.write_document.config") as mock_config:
         mock_config.NOTION_API_KEY = ""
         with pytest.raises(ValueError, match="NOTION_API_KEY"):
             _write_notion([], "topic", "parent")
@@ -111,9 +111,9 @@ def test_notion_raises_if_no_api_key():
 
 def test_notion_rejects_invalid_parent_id():
     """A malformed parent ID must be rejected before any API call."""
-    from tools.write_document import _write_notion
+    from resnyn.tools.write_document import _write_notion
 
-    with patch("tools.write_document.config") as mock_config:
+    with patch("resnyn.tools.write_document.config") as mock_config:
         mock_config.NOTION_API_KEY = "fake-key"
         with pytest.raises(ValueError, match="Invalid notion_parent_id"):
             _write_notion([], "topic", "not-a-valid-id")
@@ -121,13 +121,13 @@ def test_notion_rejects_invalid_parent_id():
 
 def test_notion_accepts_hyphenated_uuid_parent_id():
     """A hyphenated UUID parent ID is a valid Notion ID format."""
-    from tools.write_document import _write_notion
+    from resnyn.tools.write_document import _write_notion
 
     mock_notion = MagicMock()
     mock_notion.pages.create.return_value = {"id": "abc"}
 
     with (
-        patch("tools.write_document.config") as mock_config,
+        patch("resnyn.tools.write_document.config") as mock_config,
         patch("notion_client.Client", return_value=mock_notion),
     ):
         mock_config.NOTION_API_KEY = "fake-key"
@@ -141,7 +141,7 @@ def test_notion_accepts_hyphenated_uuid_parent_id():
 # ── _write_md / _write_docx smoke tests ──────────────────────────────────────
 
 def test_write_md_creates_file(tmp_path):
-    from tools.write_document import _write_md
+    from resnyn.tools.write_document import _write_md
 
     path = str(tmp_path / "out.md")
     _write_md([{"name": "Sec1", "content": "hello"}], path)
@@ -151,7 +151,7 @@ def test_write_md_creates_file(tmp_path):
 
 
 def test_write_md_multiple_sections(tmp_path):
-    from tools.write_document import _write_md
+    from resnyn.tools.write_document import _write_md
 
     path = str(tmp_path / "out.md")
     sections = [
