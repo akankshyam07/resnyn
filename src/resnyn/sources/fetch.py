@@ -4,17 +4,22 @@ Every redirect hop is re-validated against the SSRF rules in tools/deep_read.py,
 public URL can't bounce the server onto localhost or a cloud metadata endpoint.
 HTML is converted with trafilatura when the [extract] extra is installed, otherwise with
 a small stdlib extractor; PDFs need the [pdf] extra.
+
+Response bodies are kept in the content-addressed cache (sources/cache.py). A cache hit
+makes no request; with RESNYN_OFFLINE set, a miss is an error instead of a download.
 """
 
 import io
 import logging
 import re
 from html.parser import HTMLParser
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 from urllib.parse import urljoin
 
 import httpx
 
+from resnyn import config
+from resnyn.sources import cache
 from resnyn.tools.deep_read import _validate_public_http_url
 from resnyn.tools.url_safety import safe_source_url
 
@@ -42,6 +47,10 @@ class FetchedPage(TypedDict):
     content_type: str
     published: str
     extractor: str
+    # Set by fetch only: hash of the raw response body, and when a cached body was
+    # downloaded ("" for a fresh download).
+    body_sha256: NotRequired[str]
+    cached_at: NotRequired[str]
 
 
 class FetchError(RuntimeError):
@@ -130,8 +139,22 @@ def pdf_to_text(data: bytes) -> tuple[str, str]:
     return title, "\n\n".join(p for p in pages if p)
 
 
-async def fetch(url: str, client: httpx.AsyncClient | None = None) -> FetchedPage:
-    """Fetch a public URL and return its readable text."""
+async def fetch(
+    url: str, client: httpx.AsyncClient | None = None, refresh: bool = False
+) -> FetchedPage:
+    """Fetch a public URL and return its readable text.
+
+    A cached response is reused unless `refresh` is set or it is older than
+    config.CACHE_MAX_AGE_HOURS. Offline, the cache is the only source at any age.
+    """
+    if config.OFFLINE or not refresh:
+        hit = cache.load(url, None if config.OFFLINE else config.CACHE_MAX_AGE_HOURS)
+        if hit:
+            page = _to_page(hit["url"], hit["body"], hit["content_type"], hit["encoding"])
+            return {**page, "body_sha256": hit["sha256"], "cached_at": hit["fetched_at"]}
+        if config.OFFLINE:
+            raise FetchError("offline (RESNYN_OFFLINE is set) and this URL is not in the "
+                             "fetch cache")
     own_client = client is None
     client = client or httpx.AsyncClient(
         timeout=TIMEOUT_SECONDS, headers={"User-Agent": USER_AGENT}, follow_redirects=False
@@ -159,7 +182,11 @@ async def fetch(url: str, client: httpx.AsyncClient | None = None) -> FetchedPag
                         raise FetchError(f"response larger than {MAX_BYTES // 1_048_576} MB")
                 content_type = response.headers.get("content-type", "").split(";")[0].lower()
                 encoding = response.encoding or "utf-8"
-                return _to_page(safe_source_url(current), bytes(body), content_type, encoding)
+                final_url = safe_source_url(current)
+                page = _to_page(final_url, bytes(body), content_type, encoding)
+                # Cached only once extraction worked, so an unreadable body is retried.
+                stored = cache.store(url, final_url, bytes(body), content_type, encoding)
+                return {**page, "body_sha256": stored["sha256"], "cached_at": ""}
         raise FetchError(f"more than {MAX_REDIRECTS} redirects")
     except httpx.HTTPError as exc:
         raise FetchError(f"{type(exc).__name__}: {exc}") from exc

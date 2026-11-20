@@ -22,6 +22,14 @@ YOUTUBE_API_KEY: str = _optional("YOUTUBE_API_KEY")
 # Every research run gets a directory here: manifest, trace, evidence ledger, report.
 RUNS_DIR: str = _optional("RESNYN_RUNS_DIR", "~/.resnyn/runs")
 
+# ── Fetch cache ───────────────────────────────────────────────────────────────
+# fetch keeps every response body here. Online, a cached page is reused until it is
+# CACHE_MAX_AGE_HOURS old; with RESNYN_OFFLINE set, nothing touches the network and
+# fetch serves cached pages of any age (replaying a run, frozen eval corpora).
+CACHE_DIR: str = _optional("RESNYN_CACHE_DIR", "~/.resnyn/cache")
+CACHE_MAX_AGE_HOURS: float = float(_optional("RESNYN_CACHE_MAX_AGE_HOURS", "24"))
+OFFLINE: bool = _optional("RESNYN_OFFLINE").lower() in {"1", "true", "yes", "on"}
+
 # ── Output ────────────────────────────────────────────────────────────────────
 NOTION_API_KEY: str = _optional("NOTION_API_KEY")
 DEFAULT_OUTPUT_DIR: str = _optional("DEFAULT_OUTPUT_DIR", "./outputs")

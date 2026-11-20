@@ -71,7 +71,7 @@ Your agent drives a **run**; resnyn stores everything about it and checks the ev
 | `set_outline` | sub-questions the report must answer; claims attach to them |
 | `search_papers` | OpenAlex, arXiv, Crossref or Semantic Scholar, no key; retries with backoff when throttled |
 | `search_web` | Tavily, only if `TAVILY_API_KEY` is set; otherwise the agent uses its own search |
-| `fetch` | downloads a page or PDF (SSRF-checked on every redirect) and stores its full text |
+| `fetch` | downloads a page or PDF (SSRF-checked on every redirect) and stores its full text; reuses the local fetch cache unless `refresh=true` |
 | `add_source` | stores text the agent fetched itself |
 | `add_files` | stores a local file, or a folder of them (text, Markdown, HTML, PDF) |
 | `find_passages` | BM25 search over stored passages; returns exact spans with offsets |
@@ -91,6 +91,13 @@ prompts, so in Claude Code they appear as `/resnyn:iterative` and so on.
 Each run lives in `~/.resnyn/runs/<run_id>/` (set `RESNYN_RUNS_DIR` to move it):
 `manifest.json`, an append-only `trace.jsonl` of every tool call, `ledger.json`, the
 full text of every source under `documents/`, and the report.
+
+Every response `fetch` downloads is also kept in a content-addressed cache at
+`~/.resnyn/cache/` (`RESNYN_CACHE_DIR`). A page fetched in the last 24 hours
+(`RESNYN_CACHE_MAX_AGE_HOURS`) is served from it, and the result's `cached_at` says so.
+Set `RESNYN_OFFLINE=1` to stop all network access: `fetch` then serves cached pages of
+any age and fails on a miss, and the search tools refuse to run. That is how a recorded
+run is re-fetched byte for byte without the network.
 
 The ledger is what the literature says research agents lack. Audits of commercial deep
 research tools find many cited sources don't support the sentence they're attached to
@@ -183,7 +190,7 @@ src/resnyn/
   server.py      MCP tools; main() runs the server (resnyn-mcp, python -m resnyn)
   config.py      env loading (no model keys)
   runs/          run directories, evidence ledger, quote checks, report renderer, playbooks
-  sources/       keyless fetch (HTML / PDF), local files, scholarly search (arXiv, OpenAlex, Crossref, Semantic Scholar)
+  sources/       keyless fetch (HTML / PDF) with a content-addressed cache, local files, scholarly search (arXiv, OpenAlex, Crossref, Semantic Scholar)
   agent/         untrusted-content sanitising, schemas
   tools/         search, deep read, video transcripts, diagram and document renderers, URL safety
   templates/     v0.1 section definitions per doc type (not used by the renderer)

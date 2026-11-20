@@ -219,8 +219,11 @@ Each phase ends with a working, tested project and a changelog entry.
   429 / 5xx (Crossref's public pool allows one list query per second; Semantic Scholar's
   keyless pool is shared by all anonymous users). Local files and folders through
   `add_files` (text, Markdown, HTML, PDF).
-- [ ] Content-addressed fetch cache so `resnyn replay <run>` works offline
-  (BrowseComp-Plus-style frozen corpora for evaluation).
+- [x] Content-addressed fetch cache (`~/.resnyn/cache`: raw response bodies by SHA-256,
+  an index keyed by hashed URL) and `RESNYN_OFFLINE`, under which `fetch` serves only
+  cached pages and the search tools refuse to run (BrowseComp-Plus-style frozen corpora
+  for evaluation). Scholarly search responses are not cached yet; the `resnyn replay
+  <run>` command that re-drives a trace against the cache is the phase 4 CLI item.
 - [ ] `outputSchema` on tools, with key fields repeated in descriptions (Claude Code
   doesn't show the schema to the model).
 

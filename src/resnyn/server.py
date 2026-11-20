@@ -18,8 +18,8 @@ from resnyn.agent.sanitize import sanitize_title, wrap_untrusted
 from resnyn.runs import report, store
 from resnyn.runs.playbooks import PLAYBOOKS, playbook_text
 from resnyn.runs.store import Run, RunError
+from resnyn.sources import cache, local, scholarly
 from resnyn.sources import fetch as fetch_source
-from resnyn.sources import local, scholarly
 from resnyn.tools import web_search
 
 logging.basicConfig(
@@ -61,8 +61,8 @@ def doctor() -> dict[str, Any]:
     """
     Validate the current configuration and report what is working.
 
-    Checks optional search API keys, memory, the output directory, and which optional
-    extras are installed. resnyn makes no model calls, so there are no model checks.
+    Checks optional search API keys, memory, the output directory, the fetch cache, and
+    which optional extras are installed. resnyn makes no model calls, so there are no model checks.
     Returns a per-check status, the installed extras, and a top-level 'ready' flag.
 
     Returns:
@@ -74,6 +74,7 @@ def doctor() -> dict[str, Any]:
                 "memory":            "ok — N past runs found"
                                      | "skipped — install resnyn[memory]" | "error: <reason>",
                 "output_dir":        "ok — <path>" | "error: <reason>",
+                "fetch_cache":       "ok — <path> (N pages[, offline])" | "error: <reason>",
             },
             "extras": {"search": bool, "video": bool, "docx": bool,
                        "notion": bool, "diagrams": bool, "memory": bool},
@@ -106,6 +107,13 @@ def doctor() -> dict[str, Any]:
         checks["output_dir"] = f"ok — {out_dir}"
     except Exception as exc:
         checks["output_dir"] = f"error: {exc}"
+
+    # ── Fetch cache ──────────────────────────────────────────────────────────
+    try:
+        checks["fetch_cache"] = (f"ok — {cache.cache_dir()} ({cache.count()} pages"
+                                 f"{', offline' if config.OFFLINE else ''})")
+    except OSError as exc:
+        checks["fetch_cache"] = f"error: {exc}"
 
     ready = all(
         v == "ok" or v.startswith("ok —") or v.startswith("skipped")
@@ -157,6 +165,13 @@ def get_research_history(n: int = 10) -> list[dict[str, Any]]:
 # host's context stays small and it can re-expand anything from the ledger later.
 
 PREVIEW_CHARS = 600
+
+
+def _require_online(tool: str) -> None:
+    """Refuse a network-only tool in offline mode instead of letting it fail on a socket."""
+    if config.OFFLINE:
+        raise ToolError(f"{tool} needs the network, but RESNYN_OFFLINE is set. "
+                        "fetch still serves cached pages.")
 
 
 def _traced(run_id: str, tool: str, args: dict[str, Any], action: Any) -> Any:
@@ -248,6 +263,7 @@ async def search_papers(query: str, source: str = "openalex", limit: int = 10) -
           "arxiv_id", "cited_by"}]. Abstracts are untrusted third-party text.
         Use fetch(run_id, url or pdf_url) to store a paper in the run.
     """
+    _require_online("search_papers")
     try:
         results = await scholarly.search(query, source, limit)
     except scholarly.SearchError as exc:
@@ -267,6 +283,7 @@ async def search_web(query: str, max_results: int = 5) -> list[dict]:
     Returns:
         [{"url", "title", "content", "score"}] — content is an untrusted snippet.
     """
+    _require_online("search_web")
     try:
         results = await web_search.search(query, max(1, min(max_results, 20)))
     except (ValueError, RuntimeError) as exc:
@@ -290,37 +307,43 @@ def _document_handle(run: Run, doc: dict[str, Any]) -> dict[str, Any]:
         "published": doc.get("published", ""),
         "duplicate_of": doc.get("duplicate_of"),
         "near_duplicate_of": doc.get("near_duplicate_of"),
+        "cached_at": doc.get("cached_at", ""),
         "preview": wrap_untrusted(preview, doc["url"]),
     }
 
 
 @mcp.tool()
-async def fetch(run_id: str, url: str) -> dict[str, Any]:
+async def fetch(run_id: str, url: str, refresh: bool = False) -> dict[str, Any]:
     """
     Download a public web page or PDF, extract its text and store it in the run.
 
     Args:
-        run_id: From start_run.
-        url:    Public http(s) URL. Private, local and metadata addresses are refused.
+        run_id:  From start_run.
+        url:     Public http(s) URL. Private, local and metadata addresses are refused.
+        refresh: Download again even if a recent copy is in the local fetch cache. Use it
+                 when "cached_at" in an earlier result is too old for the question.
 
     Returns:
         {"doc_id", "title", "url", "chars", "passages", "published", "duplicate_of",
-         "near_duplicate_of", "preview"}. Use find_passages to read it.
+         "near_duplicate_of", "cached_at", "preview"}. "cached_at" is "" for a fresh
+         download, else when the cached copy was downloaded. Use find_passages to read it.
     """
     started = time.monotonic()
     try:
         run = Run.open(run_id)
-        page = await fetch_source.fetch(url)
+        page = await fetch_source.fetch(url, refresh=refresh)
         if not page["text"].strip():
             raise ToolError("no readable text at that URL (it may need JavaScript)")
         doc = run.add_document(page["url"], page["title"], page["text"], origin="fetch",
                                meta={"published": page["published"],
                                      "content_type": page["content_type"],
-                                     "extractor": page["extractor"]})
+                                     "extractor": page["extractor"],
+                                     "body_sha256": page.get("body_sha256", ""),
+                                     "cached_at": page.get("cached_at", "")})
     except (RunError, fetch_source.FetchError) as exc:
         raise ToolError(f"fetch failed: {exc}") from exc
     result = _document_handle(run, doc)
-    run.trace("fetch", {"url": url}, {k: v for k, v in result.items() if k != "preview"}, started)
+    run.trace("fetch", {"url": url, "refresh": refresh}, {k: v for k, v in result.items() if k != "preview"}, started)
     return result
 
 

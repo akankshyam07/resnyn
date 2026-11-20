@@ -29,7 +29,8 @@ def test_doctor_reports_no_model_checks(tmp_path):
         result = server.doctor()
 
     assert set(result) == {"checks", "extras", "ready"}
-    assert set(result["checks"]) == {"tavily", "firecrawl", "youtube", "memory", "output_dir"}
+    assert set(result["checks"]) == {"tavily", "firecrawl", "youtube", "memory", "output_dir",
+                                     "fetch_cache"}
     assert set(result["extras"]) == {"search", "video", "docx", "notion", "diagrams", "memory",
                                   "pdf", "extract"}
     assert result["checks"]["tavily"].startswith("skipped")
