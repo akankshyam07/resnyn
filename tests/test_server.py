@@ -30,7 +30,8 @@ def test_doctor_reports_no_model_checks(tmp_path):
 
     assert set(result) == {"checks", "extras", "ready"}
     assert set(result["checks"]) == {"tavily", "firecrawl", "youtube", "memory", "output_dir"}
-    assert set(result["extras"]) == {"search", "video", "docx", "notion", "diagrams", "memory"}
+    assert set(result["extras"]) == {"search", "video", "docx", "notion", "diagrams", "memory",
+                                  "pdf", "extract"}
     assert result["checks"]["tavily"].startswith("skipped")
     assert result["checks"]["memory"] == "ok — 2 past runs found"
     assert result["ready"] is True

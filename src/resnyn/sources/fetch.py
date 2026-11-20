@@ -1,0 +1,186 @@
+"""Keyless HTTP fetch: download a public URL and extract readable text.
+
+Every redirect hop is re-validated against the SSRF rules in tools/deep_read.py, so a
+public URL can't bounce the server onto localhost or a cloud metadata endpoint.
+HTML is converted with trafilatura when the [extract] extra is installed, otherwise with
+a small stdlib extractor; PDFs need the [pdf] extra.
+"""
+
+import io
+import logging
+import re
+from html.parser import HTMLParser
+from typing import TypedDict
+from urllib.parse import urljoin
+
+import httpx
+
+from resnyn.tools.deep_read import _validate_public_http_url
+from resnyn.tools.url_safety import safe_source_url
+
+logger = logging.getLogger(__name__)
+
+MAX_BYTES = 15 * 1024 * 1024
+MAX_REDIRECTS = 5
+TIMEOUT_SECONDS = 30.0
+USER_AGENT = "resnyn/0.2 (+https://github.com/akankshyam07/resnyn; research harness)"
+
+_SKIP_TAGS = {"script", "style", "noscript", "svg", "nav", "footer", "header", "aside",
+              "form", "button", "iframe", "template"}
+_BLOCK_TAGS = {"p", "div", "section", "article", "main", "br", "li", "ul", "ol", "tr",
+               "table", "h1", "h2", "h3", "h4", "h5", "h6", "pre", "blockquote", "dd", "dt",
+               "figcaption", "hr"}
+_VOID_TAGS = {"br", "hr", "img", "input", "meta", "link", "area", "base", "col", "embed",
+              "source", "track", "wbr"}
+
+
+class FetchedPage(TypedDict):
+    """Text extracted from a fetched URL."""
+    url: str
+    title: str
+    text: str
+    content_type: str
+    published: str
+    extractor: str
+
+
+class FetchError(RuntimeError):
+    """The URL couldn't be fetched or turned into text; the message says why."""
+
+
+class _TextExtractor(HTMLParser):
+    """Collect visible text from HTML, dropping navigation, scripts and other chrome."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.title = ""
+        self.published = ""
+        self._skip_depth = 0
+        self._in_title = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "meta":
+            attr = dict(attrs)
+            key = (attr.get("property") or attr.get("name") or "").lower()
+            if key in {"article:published_time", "date", "citation_publication_date",
+                       "dc.date", "citation_date"} and not self.published:
+                self.published = (attr.get("content") or "").strip()
+            if key in {"og:title", "citation_title"} and not self.title:
+                self.title = (attr.get("content") or "").strip()
+        if tag in _VOID_TAGS:
+            if tag in _BLOCK_TAGS:
+                self.parts.append("\n")
+            return
+        if tag in _SKIP_TAGS:
+            self._skip_depth += 1
+        elif tag == "title":
+            self._in_title = True
+        elif tag in _BLOCK_TAGS:
+            self.parts.append("\n\n" if tag in {"p", "h1", "h2", "h3", "h4", "pre"} else "\n")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in _SKIP_TAGS and self._skip_depth:
+            self._skip_depth -= 1
+        elif tag == "title":
+            self._in_title = False
+        elif tag in _BLOCK_TAGS:
+            self.parts.append("\n")
+
+    def handle_data(self, data: str) -> None:
+        if self._in_title:
+            if not self.title:
+                self.title = data.strip()
+        elif not self._skip_depth:
+            self.parts.append(data)
+
+    def text(self) -> str:
+        raw = "".join(self.parts)
+        lines = [re.sub(r"[ \t\r\f\v]+", " ", line).strip() for line in raw.split("\n")]
+        return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
+def html_to_text(html: str) -> tuple[str, str, str, str]:
+    """Return (title, text, published, extractor) for an HTML document."""
+    parser = _TextExtractor()
+    parser.feed(html)
+    title, published = parser.title, parser.published
+    try:
+        import trafilatura
+    except ImportError:
+        return title, parser.text(), published, "stdlib"
+    extracted = trafilatura.extract(html, include_comments=False, include_tables=True,
+                                    favor_recall=True)
+    if extracted and len(extracted) > 200:
+        return title, extracted, published, "trafilatura"
+    return title, parser.text(), published, "stdlib"
+
+
+def pdf_to_text(data: bytes) -> tuple[str, str]:
+    """Return (title, text) for a PDF; needs the [pdf] extra."""
+    try:
+        from pypdf import PdfReader
+    except ImportError as exc:
+        raise FetchError("PDF sources need: pip install 'resnyn[pdf]'") from exc
+    reader = PdfReader(io.BytesIO(data))
+    pages = [(page.extract_text() or "").strip() for page in reader.pages]
+    title = ""
+    if reader.metadata and reader.metadata.title:
+        title = str(reader.metadata.title)
+    return title, "\n\n".join(p for p in pages if p)
+
+
+async def fetch(url: str, client: httpx.AsyncClient | None = None) -> FetchedPage:
+    """Fetch a public URL and return its readable text."""
+    own_client = client is None
+    client = client or httpx.AsyncClient(
+        timeout=TIMEOUT_SECONDS, headers={"User-Agent": USER_AGENT}, follow_redirects=False
+    )
+    try:
+        current = url
+        for _ in range(MAX_REDIRECTS + 1):
+            try:
+                _validate_public_http_url(current)
+            except ValueError as exc:
+                raise FetchError(str(exc)) from exc
+            async with client.stream("GET", current) as response:
+                if response.is_redirect:
+                    location = response.headers.get("location", "")
+                    if not location:
+                        raise FetchError("redirect without a location")
+                    current = urljoin(current, location)
+                    continue
+                if response.status_code >= 400:
+                    raise FetchError(f"HTTP {response.status_code}")
+                body = bytearray()
+                async for chunk in response.aiter_bytes():
+                    body.extend(chunk)
+                    if len(body) > MAX_BYTES:
+                        raise FetchError(f"response larger than {MAX_BYTES // 1_048_576} MB")
+                content_type = response.headers.get("content-type", "").split(";")[0].lower()
+                encoding = response.encoding or "utf-8"
+                return _to_page(safe_source_url(current), bytes(body), content_type, encoding)
+        raise FetchError(f"more than {MAX_REDIRECTS} redirects")
+    except httpx.HTTPError as exc:
+        raise FetchError(f"{type(exc).__name__}: {exc}") from exc
+    finally:
+        if own_client:
+            await client.aclose()
+
+
+def _to_page(url: str, body: bytes, content_type: str, encoding: str) -> FetchedPage:
+    """Turn a response body into a FetchedPage based on its content type."""
+    if content_type == "application/pdf" or body[:5] == b"%PDF-":
+        title, text = pdf_to_text(body)
+        return FetchedPage(url=url, title=title, text=text, content_type="application/pdf",
+                           published="", extractor="pypdf")
+    decoded = body.decode(encoding, errors="replace")
+    if "html" in content_type or decoded.lstrip()[:15].lower().startswith(("<!doctype", "<html")):
+        title, text, published, extractor = html_to_text(decoded)
+        return FetchedPage(url=url, title=title, text=text, content_type="text/html",
+                           published=published, extractor=extractor)
+    if content_type.startswith("text/") or content_type in {"application/json",
+                                                             "application/xml", ""}:
+        return FetchedPage(url=url, title="", text=decoded, content_type=content_type,
+                           published="", extractor="raw")
+    raise FetchError(f"unsupported content type {content_type!r}")

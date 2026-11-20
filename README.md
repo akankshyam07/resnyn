@@ -14,10 +14,10 @@ the agent's own plan, and resnyn adds nothing to your bill.
 - Website: <https://akankshyam07.github.io/resnyn/>
 - Plan: [ROADMAP.md](ROADMAP.md)
 
-> **Status: being rebuilt.** Server-side models are gone (phase 1): the code makes no
-> model calls. The research tools in this README are the target, and
-> [ROADMAP.md](ROADMAP.md) describes the phases to get there. Don't add model-provider
-> keys back.
+> **Status: phase 2 core is in.** Research runs, the evidence ledger, quote checking,
+> free scholarly search and keyless fetch work today. Offline replay, Crossref /
+> Semantic Scholar / local files and evaluation are still to come; see
+> [ROADMAP.md](ROADMAP.md). Don't add model-provider keys back.
 
 ---
 
@@ -63,22 +63,43 @@ the agent's own plan, and resnyn adds nothing to your bill.
 
 ## What the current code does
 
-v0.1 was a fixed pipeline behind one MCP tool, `research_and_write`, that called a
-planning model and a writing model **from inside the server**. Phase 1 removed it, along
-with the model providers, planner, research loop, synthesizer and cost tracking. The
-server now exposes only tools that need no model:
+Your agent drives a **run**; resnyn stores everything about it and checks the evidence.
 
-| Tool | Status |
+| Tool | What it does |
 |---|---|
-| `doctor` | checks optional search keys, memory, the output directory and installed extras |
-| `get_research_history` | lists past v0.1 runs from memory; moves onto run directories later |
+| `start_run` | creates a run for a question (+ the user's constraints) and returns a playbook |
+| `set_outline` | sub-questions the report must answer; claims attach to them |
+| `search_papers` | OpenAlex (with citation counts) or arXiv, no key |
+| `search_web` | Tavily, only if `TAVILY_API_KEY` is set; otherwise the agent uses its own search |
+| `fetch` | downloads a page or PDF (SSRF-checked on every redirect) and stores its full text |
+| `add_source` | stores text the agent fetched itself |
+| `find_passages` | BM25 search over stored passages; returns exact spans with offsets |
+| `add_claim` | one atomic claim + verbatim quotes; **rejected if a quote isn't in the source** |
+| `record_verdict` | the agent's judgement: supported / partial / unsupported |
+| `add_open_question` | gaps that couldn't be closed, instead of guesses |
+| `check_sufficiency` | per section: enough supported claims from enough independent sources? |
+| `get_section_evidence` | everything needed to write one section, without re-reading sources |
+| `get_run` / `list_runs` | compact run state (for resuming after context compaction) / recent runs |
+| `finish_run` | renders `report.md` + `report.json` with quoted footnotes, quality stats and warnings |
+| `get_playbook` | playbook text, for clients without MCP prompt support |
+| `doctor`, `get_research_history` | config check; v0.1 memory history |
 
-`research_and_write` and `preview_research_plan` are gone; their research loop returns
-as the `iterative` playbook in phase 3. The remaining modules make no model calls:
-search and deep-read wrappers (Tavily, Firecrawl), a YouTube transcript fetcher, a
-diagram renderer for host-written component maps, and a document renderer that writes
-host-written sections to Markdown, DOCX, PDF or Notion. They aren't exposed as MCP
-tools yet.
+Playbooks (`iterative`, `fact_check`, `literature_review`, `compare`) are also MCP
+prompts, so in Claude Code they appear as `/resnyn:iterative` and so on.
+
+Each run lives in `~/.resnyn/runs/<run_id>/` (set `RESNYN_RUNS_DIR` to move it):
+`manifest.json`, an append-only `trace.jsonl` of every tool call, `ledger.json`, the
+full text of every source under `documents/`, and the report.
+
+The ledger is what the literature says research agents lack. Audits of commercial deep
+research tools find many cited sources don't support the sentence they're attached to
+([DeepTRACE](https://arxiv.org/abs/2509.04499)); resnyn makes that impossible at the
+quote level and leaves the support judgement to an explicit, recorded verdict. Exact and
+near-duplicate sources are detected, so a syndicated article doesn't count as
+corroboration, and the report states how many claims rest on a single source.
+
+The older modules (Firecrawl deep read, YouTube transcripts, diagram and DOCX / Notion
+renderers) make no model calls and aren't exposed as tools yet.
 
 Worth carrying forward from v0.1:
 
@@ -99,7 +120,7 @@ to evaluate changes. The full audit is in
 |---|---|
 | 0 | Honest baseline: audit, this README, new site, model keys removed |
 | 1 | Remove server-side models, `src/` layout, light core with optional extras *(done)* |
-| 2 | Run directories, evidence ledger, quote checks, free sources, offline replay |
+| 2 | Run directories, evidence ledger, quote checks, free sources *(core done)*, offline replay |
 | 3 | Playbooks as MCP prompts, a Claude Code skill and Codex `AGENTS.md` guidance |
 | 4 | Claim-linked reports (MD / JSON core, DOCX / Notion extras), `resnyn` CLI |
 | 5 | Evaluation through headless Claude Code / Codex, metrics from ledgers |
@@ -126,13 +147,14 @@ Everything else is an optional extra:
 | `notion` | notion-client | Notion output |
 | `diagrams` | diagrams, graphviz | diagram rendering (also needs the Graphviz binary) |
 | `memory` | chromadb | `get_research_history` and the memory store |
+| `pdf` | pypdf | PDF sources in `fetch` |
+| `extract` | trafilatura | better main-text extraction from web pages (a stdlib extractor is the fallback) |
 | `all` | all of the above | |
 
 For example `pip install -e ".[search,memory]"`. A tool whose extra is missing raises an
 error naming the extra to install, and `doctor` lists which extras are present.
 
-Connecting the server to an MCP client (today it exposes only `doctor` and
-`get_research_history`). Installing the package puts a `resnyn-mcp` command on your
+Connecting the server to an MCP client. Installing the package puts a `resnyn-mcp` command on your
 PATH; `python -m resnyn` does the same thing.
 
 ```json
@@ -159,6 +181,8 @@ Current layout:
 src/resnyn/
   server.py      MCP tools; main() runs the server (resnyn-mcp, python -m resnyn)
   config.py      env loading (no model keys)
+  runs/          run directories, evidence ledger, quote checks, report renderer, playbooks
+  sources/       keyless fetch (HTML / PDF) and scholarly search (arXiv, OpenAlex)
   agent/         untrusted-content sanitising, schemas
   tools/         search, deep read, video transcripts, diagram and document renderers, URL safety
   templates/     v0.1 section definitions per doc type (not used by the renderer)

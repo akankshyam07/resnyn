@@ -1,17 +1,26 @@
-"""FastMCP server — exposes doctor() and get_research_history() as MCP tools.
+"""FastMCP server — research-run tools, evidence ledger, playbooks, doctor and history.
 
 resnyn makes no model calls: the host agent (Claude Code, Codex, ...) does all the
-reasoning. Research tools arrive in later phases; see ROADMAP.md.
+reasoning. resnyn stores sources, checks quotes, keeps the ledger and renders reports.
 """
 
 import importlib.util
 import logging
 import os
+import time
 from typing import Any
 
 from fastmcp import FastMCP
+from fastmcp.exceptions import ToolError
 
 from resnyn import config
+from resnyn.agent.sanitize import sanitize_title, wrap_untrusted
+from resnyn.runs import report, store
+from resnyn.runs.playbooks import PLAYBOOKS, playbook_text
+from resnyn.runs.store import Run, RunError
+from resnyn.sources import fetch as fetch_source
+from resnyn.sources import scholarly
+from resnyn.tools import web_search
 
 logging.basicConfig(
     level=logging.INFO,
@@ -29,6 +38,8 @@ _EXTRAS: dict[str, tuple[str, ...]] = {
     "notion": ("notion_client",),
     "diagrams": ("diagrams", "graphviz"),
     "memory": ("chromadb",),
+    "pdf": ("pypdf",),
+    "extract": ("trafilatura",),
 }
 
 
@@ -138,6 +149,393 @@ def get_research_history(n: int = 10) -> list[dict[str, Any]]:
     from resnyn.memory.store import ResearchMemory
 
     return ResearchMemory().list_recent(n)
+
+
+# ── Research runs ─────────────────────────────────────────────────────────────
+# Every tool below takes an explicit run_id, logs itself to the run's trace.jsonl, and
+# returns short handles (doc / passage / claim ids) instead of whole documents, so the
+# host's context stays small and it can re-expand anything from the ledger later.
+
+PREVIEW_CHARS = 600
+
+
+def _traced(run_id: str, tool: str, args: dict[str, Any], action: Any) -> Any:
+    """Run `action(run)` against an open run, trace it, and turn RunError into ToolError."""
+    started = time.monotonic()
+    try:
+        run = Run.open(run_id)
+        result = action(run)
+    except RunError as exc:
+        raise ToolError(str(exc)) from exc
+    run.trace(tool, args, result, started)
+    return result
+
+
+@mcp.tool()
+def start_run(
+    question: str, playbook: str = "iterative", constraints: list[str] | None = None
+) -> dict[str, Any]:
+    """
+    Start a research run and get the playbook to follow. Call this first.
+
+    Args:
+        question:    The research question, in the user's words.
+        playbook:    iterative | fact_check | literature_review | compare.
+        constraints: The user's hard requirements, e.g. ["published after 2024",
+                     "peer-reviewed only", "EU market"]. Checked when judging claims.
+
+    Returns:
+        {"run_id", "run_dir", "playbook": full instructions to follow}
+    """
+    if playbook not in PLAYBOOKS:
+        raise ToolError(f"unknown playbook {playbook!r}; choose from {', '.join(PLAYBOOKS)}")
+    started = time.monotonic()
+    try:
+        run = Run.create(question, playbook, constraints)
+    except RunError as exc:
+        raise ToolError(str(exc)) from exc
+    result = {"run_id": run.id, "run_dir": str(run.path), "playbook": playbook_text(playbook)}
+    run.trace("start_run", {"question": question, "playbook": playbook,
+                            "constraints": constraints}, {"run_id": run.id}, started)
+    return result
+
+
+@mcp.tool()
+def get_playbook(name: str = "iterative") -> str:
+    """
+    Return a playbook's instructions (same text as the MCP prompt of that name).
+
+    Args:
+        name: iterative | fact_check | literature_review | compare.
+    """
+    try:
+        return playbook_text(name)
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
+
+
+@mcp.tool()
+def set_outline(run_id: str, sections: list[dict[str, str]]) -> list[dict[str, str]]:
+    """
+    Set (or replace) the report outline. Each section is a sub-question to answer.
+
+    Args:
+        run_id:   From start_run.
+        sections: [{"id": "s1", "heading": "...", "question": "..."}]; ids default to s1, s2…
+
+    Returns:
+        The stored outline.
+    """
+    return _traced(run_id, "set_outline", {"sections": sections},
+                   lambda run: run.set_outline(sections))
+
+
+@mcp.tool()
+async def search_papers(query: str, source: str = "openalex", limit: int = 10) -> list[dict]:
+    """
+    Search scholarly literature without an API key.
+
+    Args:
+        query:  Search terms.
+        source: "openalex" (all fields, with citation counts) or "arxiv" (preprints).
+        limit:  Max results (1-50).
+
+    Returns:
+        [{"title", "url", "pdf_url", "authors", "published", "abstract", "doi",
+          "arxiv_id", "cited_by"}]. Abstracts are untrusted third-party text.
+        Use fetch(run_id, url or pdf_url) to store a paper in the run.
+    """
+    try:
+        results = await scholarly.search(query, source, limit)
+    except scholarly.SearchError as exc:
+        raise ToolError(str(exc)) from exc
+    for r in results:
+        r["title"] = sanitize_title(r["title"])
+        r["abstract"] = wrap_untrusted(r["abstract"], r["url"]) if r["abstract"] else ""
+    return results
+
+
+@mcp.tool()
+async def search_web(query: str, max_results: int = 5) -> list[dict]:
+    """
+    Web search through Tavily. Needs TAVILY_API_KEY and the [search] extra; otherwise use
+    your own web search tool and store pages with fetch or add_source.
+
+    Returns:
+        [{"url", "title", "content", "score"}] — content is an untrusted snippet.
+    """
+    try:
+        results = await web_search.search(query, max(1, min(max_results, 20)))
+    except (ValueError, RuntimeError) as exc:
+        raise ToolError(f"{exc}. Use your own web search, then fetch(run_id, url).") from exc
+    return [
+        {**r, "title": sanitize_title(r["title"]), "content": wrap_untrusted(r["content"], r["url"])}
+        for r in results
+    ]
+
+
+def _document_handle(run: Run, doc: dict[str, Any]) -> dict[str, Any]:
+    """What fetch/add_source return: ids, flags and a short preview, never the whole text."""
+    text = run.document_text(doc["id"])
+    preview = text[:PREVIEW_CHARS] + ("…" if len(text) > PREVIEW_CHARS else "")
+    return {
+        "doc_id": doc["id"],
+        "title": sanitize_title(doc["title"]),
+        "url": doc["url"],
+        "chars": doc["chars"],
+        "passages": doc["passages"],
+        "published": doc.get("published", ""),
+        "duplicate_of": doc.get("duplicate_of"),
+        "near_duplicate_of": doc.get("near_duplicate_of"),
+        "preview": wrap_untrusted(preview, doc["url"]),
+    }
+
+
+@mcp.tool()
+async def fetch(run_id: str, url: str) -> dict[str, Any]:
+    """
+    Download a public web page or PDF, extract its text and store it in the run.
+
+    Args:
+        run_id: From start_run.
+        url:    Public http(s) URL. Private, local and metadata addresses are refused.
+
+    Returns:
+        {"doc_id", "title", "url", "chars", "passages", "published", "duplicate_of",
+         "near_duplicate_of", "preview"}. Use find_passages to read it.
+    """
+    started = time.monotonic()
+    try:
+        run = Run.open(run_id)
+        page = await fetch_source.fetch(url)
+        if not page["text"].strip():
+            raise ToolError("no readable text at that URL (it may need JavaScript)")
+        doc = run.add_document(page["url"], page["title"], page["text"], origin="fetch",
+                               meta={"published": page["published"],
+                                     "content_type": page["content_type"],
+                                     "extractor": page["extractor"]})
+    except (RunError, fetch_source.FetchError) as exc:
+        raise ToolError(f"fetch failed: {exc}") from exc
+    result = _document_handle(run, doc)
+    run.trace("fetch", {"url": url}, {k: v for k, v in result.items() if k != "preview"}, started)
+    return result
+
+
+@mcp.tool()
+def add_source(
+    run_id: str, url: str, title: str, text: str, published: str = ""
+) -> dict[str, Any]:
+    """
+    Store text you obtained yourself (your own web fetch, a file, a pasted document).
+
+    Args:
+        run_id:    From start_run.
+        url:       Where it came from (may be a file path or "" for pasted text).
+        title:     Source title.
+        text:      The full text, verbatim. Quotes will be checked against it.
+        published: Publication date if known (YYYY-MM-DD).
+
+    Returns:
+        Same shape as fetch.
+    """
+    return _traced(
+        run_id, "add_source", {"url": url, "title": title, "chars": len(text)},
+        lambda run: _document_handle(run, run.add_document(
+            url, title, text, origin="host", meta={"published": published})),
+    )
+
+
+@mcp.tool()
+def find_passages(
+    run_id: str, query: str, doc_ids: list[str] | None = None, limit: int = 8
+) -> list[dict[str, Any]]:
+    """
+    Find the passages in stored sources that best match a query (BM25 keyword ranking).
+
+    Args:
+        run_id:  From start_run.
+        query:   What you're looking for; use the words the source would use.
+        doc_ids: Restrict to these documents (default: all in the run).
+        limit:   Max passages (1-50).
+
+    Returns:
+        [{"id": "d2:p7", "doc_id", "start", "end", "score", "text"}]. Copy quotes for
+        add_claim verbatim from "text".
+    """
+    def action(run: Run) -> list[dict[str, Any]]:
+        hits = run.find_passages(query, doc_ids, limit)
+        return [{**h, "text": wrap_untrusted(h["text"], h["id"])} for h in hits]
+
+    return _traced(run_id, "find_passages", {"query": query, "doc_ids": doc_ids}, action)
+
+
+@mcp.tool()
+def add_claim(
+    run_id: str,
+    claim: str,
+    evidence: list[dict[str, str]],
+    section: str = "",
+    verifiable: bool = True,
+    stance: str = "",
+    contradicts: list[str] | None = None,
+) -> dict[str, Any]:
+    """
+    Record one atomic claim with verbatim supporting quotes. Rejected if any quote isn't
+    found in its source.
+
+    Args:
+        run_id:      From start_run.
+        claim:       One checkable statement, in your words.
+        evidence:    [{"passage_id": "d2:p7", "quote": "exact text"}] (or "doc_id"). 1-3 items.
+        section:     Outline section id this claim belongs to.
+        verifiable:  False for definitions, framing or opinion (excluded from support metrics).
+        stance:      Optional tag, e.g. "for", "against", "for:pgvector".
+        contradicts: Claim ids this claim conflicts with.
+
+    Returns:
+        The stored claim with id ("c4"), matched offsets and independent_sources count.
+        Next: record_verdict.
+    """
+    return _traced(
+        run_id, "add_claim",
+        {"claim": claim, "evidence": evidence, "section": section, "stance": stance},
+        lambda run: run.add_claim(claim, evidence, section, verifiable, stance, contradicts),
+    )
+
+
+@mcp.tool()
+def record_verdict(run_id: str, claim_id: str, verdict: str, note: str = "") -> dict[str, Any]:
+    """
+    Judge whether a claim's quotes establish it.
+
+    Args:
+        run_id:   From start_run.
+        claim_id: e.g. "c4".
+        verdict:  "supported" (quotes alone establish it and it meets the run's
+                  constraints) | "partial" (needs an inference or caveat) | "unsupported".
+        note:     Why, in one sentence.
+    """
+    return _traced(run_id, "record_verdict",
+                   {"claim_id": claim_id, "verdict": verdict, "note": note},
+                   lambda run: run.record_verdict(claim_id, verdict, note))
+
+
+@mcp.tool()
+def add_open_question(run_id: str, question: str, reason: str = "") -> dict[str, Any]:
+    """
+    Record something the research could not establish. It appears in the report instead
+    of being filled with a guess.
+    """
+    return _traced(run_id, "add_open_question", {"question": question, "reason": reason},
+                   lambda run: run.add_open_question(question, reason))
+
+
+@mcp.tool()
+def check_sufficiency(
+    run_id: str, min_claims: int = 2, min_sources: int = 2
+) -> dict[str, Any]:
+    """
+    Report, per outline section, whether there are enough supported claims from enough
+    independent sources to write it. Call before writing; research the thin sections.
+
+    Returns:
+        {"ready", "sections": [{"id", "heading", "supported_claims",
+         "independent_sources", "stances", "ready", "missing"}], ...}
+    """
+    return _traced(run_id, "check_sufficiency",
+                   {"min_claims": min_claims, "min_sources": min_sources},
+                   lambda run: run.sufficiency(min_claims, min_sources))
+
+
+@mcp.tool()
+def get_section_evidence(run_id: str, section: str) -> list[dict[str, Any]]:
+    """
+    Claims, verdicts and quotes for one outline section — everything needed to write it,
+    without re-reading sources.
+    """
+    def action(run: Run) -> list[dict[str, Any]]:
+        claims = run.section_evidence(section)
+        for c in claims:
+            for e in c["evidence"]:
+                e["quote"] = wrap_untrusted(e["quote"], e["url"])
+                e["title"] = sanitize_title(e["title"])
+        return claims
+
+    return _traced(run_id, "get_section_evidence", {"section": section}, action)
+
+
+@mcp.tool()
+def get_run(run_id: str) -> dict[str, Any]:
+    """
+    Compact state of a run: question, constraints, outline, sources, claims with verdicts,
+    open questions and stats. Use it to resume after context compaction.
+    """
+    def action(run: Run) -> dict[str, Any]:
+        return {
+            "manifest": run.manifest,
+            "outline": run.ledger["outline"],
+            "documents": [
+                {k: d.get(k) for k in ("id", "title", "url", "published", "near_duplicate_of")}
+                for d in run.ledger["documents"]
+            ],
+            "claims": [
+                {"id": c["id"], "text": c["text"], "section": c.get("section"),
+                 "verdict": c["verdict"],
+                 "docs": sorted({e["doc_id"] for e in c["evidence"]})}
+                for c in run.ledger["claims"]
+            ],
+            "open_questions": run.ledger["open_questions"],
+            "stats": run.stats(),
+        }
+
+    started = time.monotonic()
+    try:
+        run = Run.open(run_id)
+    except RunError as exc:
+        raise ToolError(str(exc)) from exc
+    result = action(run)
+    run.trace("get_run", {}, {"stats": result["stats"]}, started)
+    return result
+
+
+@mcp.tool()
+def list_runs(limit: int = 20) -> list[dict[str, Any]]:
+    """Recent research runs, newest first: run_id, question, status, created_at."""
+    return store.list_runs(max(1, min(limit, 200)))
+
+
+@mcp.tool()
+def finish_run(
+    run_id: str, title: str, sections: list[dict[str, str]], summary: str = ""
+) -> dict[str, Any]:
+    """
+    Render the final report and close the run.
+
+    Args:
+        run_id:   From start_run.
+        title:    Report title.
+        sections: [{"heading": "...", "body": "markdown citing claims as [c3] or [c1, c4]"}].
+        summary:  2-4 sentence answer to the question, also citing claims.
+
+    Returns:
+        {"report_md", "report_json", "stats", "warnings"}. Show the user the path, the
+        stats and every warning.
+    """
+    return _traced(run_id, "finish_run", {"title": title, "sections": len(sections)},
+                   lambda run: report.render(run, title, sections, summary))
+
+
+def _register_playbook_prompts() -> None:
+    """Expose each playbook as an MCP prompt (a slash command in Claude Code)."""
+    for name, text in PLAYBOOKS.items():
+        def prompt(question: str, _name: str = name) -> str:
+            return (f"Research this question with resnyn, following the playbook below.\n\n"
+                    f"Question: {question}\n\nCall start_run(question, playbook=\"{_name}\") "
+                    f"first.\n\n{playbook_text(_name)}")
+        mcp.prompt(name=name, description=text.splitlines()[0].lstrip("# "))(prompt)
+
+
+_register_playbook_prompts()
 
 
 def main() -> None:

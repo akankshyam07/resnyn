@@ -1,0 +1,361 @@
+"""Tests for research runs: text helpers, evidence ledger, report rendering and MCP tools."""
+
+import json
+from unittest.mock import patch
+
+import httpx
+import pytest
+
+from resnyn.runs import text as textutil
+
+DOC_A = (
+    "Pgvector adds vector similarity search to PostgreSQL. It supports HNSW and IVFFlat "
+    "indexes.\n\nIn our benchmark, HNSW queries returned in 4 ms at 95% recall on one "
+    "million vectors. IVFFlat was faster to build but slower to query."
+)
+DOC_B = (
+    "Pinecone is a managed vector database. Customers do not run any servers.\n\n"
+    "Pricing is based on read units and storage, which can be costly at scale."
+)
+
+
+@pytest.fixture
+def runs_dir(tmp_path, monkeypatch):
+    """Point RUNS_DIR at a temp directory and forget runs cached by earlier tests."""
+    from resnyn import config
+    from resnyn.runs import store
+
+    monkeypatch.setattr(config, "RUNS_DIR", str(tmp_path / "runs"))
+    store._open_runs.clear()
+    return tmp_path / "runs"
+
+
+# ── text helpers ─────────────────────────────────────────────────────────────
+
+def test_split_passages_offsets_index_original_text():
+    spans = textutil.split_passages(DOC_A, target=80)
+    assert len(spans) >= 3
+    for start, end in spans:
+        piece = DOC_A[start:end]
+        assert piece == piece.strip() and piece
+    assert DOC_A[spans[0][0]:spans[0][1]].startswith("Pgvector")
+
+
+def test_split_passages_packs_short_paragraphs():
+    menu = "\n\n".join(f"Item {i}" for i in range(30))
+    spans = textutil.split_passages(menu, target=100)
+    assert len(spans) < 10
+    assert menu[spans[0][0]:spans[0][1]].startswith("Item 0\n\nItem 1")
+
+
+def test_arxiv_query_ands_terms():
+    from resnyn.sources.scholarly import _arxiv_query
+
+    assert _arxiv_query("STORM wikipedia-like articles") == (
+        "all:STORM AND all:wikipedia-like AND all:articles")
+
+
+def test_split_passages_empty():
+    assert textutil.split_passages("") == []
+    assert textutil.split_passages("\n\n  \n") == []
+
+
+def test_locate_quote_exact_and_normalised():
+    doc = "He said “HNSW is fast” — and  it\nwas."
+    assert textutil.locate_quote(doc, "HNSW is fast")[0] == "exact"
+    kind, start, end = textutil.locate_quote(doc, '"hnsw is fast" - and it was')
+    assert kind == "normalised"
+    assert doc[start:end] == "“HNSW is fast” — and  it\nwas"
+    assert textutil.locate_quote(doc, "HNSW is slow") is None
+
+
+def test_bm25_prefers_matching_passage():
+    ranked = textutil.bm25_rank("hnsw recall benchmark", ["pricing storage", "hnsw recall at 95%"])
+    assert ranked[0][0] == 1
+    assert textutil.bm25_rank("the of", ["anything"]) == []
+
+
+# ── ledger ───────────────────────────────────────────────────────────────────
+
+def _run_with_docs():
+    from resnyn.runs.store import Run
+
+    run = Run.create("pgvector vs pinecone?", "compare", ["published after 2023"])
+    a = run.add_document("https://example.com/a", "Pgvector notes", DOC_A, origin="host")
+    b = run.add_document("https://example.org/b", "Pinecone notes", DOC_B, origin="host")
+    run.set_outline([{"id": "perf", "heading": "Performance"},
+                     {"id": "cost", "heading": "Cost"}])
+    return run, a, b
+
+
+def test_run_directory_layout(runs_dir):
+    run, a, _ = _run_with_docs()
+    assert (run.path / "manifest.json").exists()
+    assert (run.path / "documents" / f"{a['id']}.txt").read_text() == DOC_A
+    manifest = json.loads((run.path / "manifest.json").read_text())
+    assert manifest["constraints"] == ["published after 2023"]
+    assert manifest["status"] == "open"
+
+
+def test_exact_and_near_duplicates(runs_dir):
+    run, a, _ = _run_with_docs()
+    again = run.add_document("https://mirror.example/a", "copy", DOC_A + "\n", origin="host")
+    assert again["duplicate_of"] == a["id"]
+    assert len(run.ledger["documents"]) == 2
+    syndicated = run.add_document("https://news.example/a", "syndicated",
+                                  DOC_A + " Reprinted with permission.", origin="host")
+    assert syndicated["near_duplicate_of"] == a["id"]
+
+
+def test_claim_quote_checking(runs_dir):
+    from resnyn.runs.store import RunError
+
+    run, a, b = _run_with_docs()
+    claim = run.add_claim(
+        "HNSW in pgvector hit 4 ms at 95% recall on 1M vectors.",
+        [{"doc_id": a["id"], "quote": "HNSW queries returned in 4 ms at 95% recall"}],
+        section="perf",
+    )
+    assert claim["id"] == "c1"
+    evidence = claim["evidence"][0]
+    assert evidence["match"] == "exact"
+    assert evidence["passage_id"].startswith(f"{a['id']}:p")
+    assert DOC_A[evidence["start"]:evidence["end"]] == evidence["quote"]
+
+    with pytest.raises(RunError, match="not found"):
+        run.add_claim("made up", [{"doc_id": a["id"], "quote": "HNSW returned in 1 ms always"}])
+    with pytest.raises(RunError, match="at least 3 words"):
+        run.add_claim("short", [{"doc_id": a["id"], "quote": "HNSW"}])
+    with pytest.raises(RunError, match="unknown section"):
+        run.add_claim("x", [{"doc_id": b["id"], "quote": "Pinecone is a managed"}], section="nope")
+    with pytest.raises(RunError, match="unknown doc_id"):
+        run.add_claim("x", [{"doc_id": "d99", "quote": "a b c d"}])
+    assert len(run.ledger["claims"]) == 1
+
+
+def test_independent_sources_collapse_near_duplicates(runs_dir):
+    run, a, _ = _run_with_docs()
+    copy = run.add_document("https://news.example/a", "syndicated",
+                            DOC_A + " Reprinted with permission.", origin="host")
+    claim = run.add_claim("HNSW is supported.", [
+        {"doc_id": a["id"], "quote": "It supports HNSW and IVFFlat indexes"},
+        {"doc_id": copy["id"], "quote": "It supports HNSW and IVFFlat indexes"},
+    ])
+    assert claim["independent_sources"] == 1
+
+
+def test_sufficiency_and_stats(runs_dir):
+    run, a, b = _run_with_docs()
+    c1 = run.add_claim("Pgvector supports HNSW.", [
+        {"doc_id": a["id"], "quote": "It supports HNSW and IVFFlat indexes"}], section="perf")
+    c2 = run.add_claim("IVFFlat queries are slower.", [
+        {"doc_id": a["id"], "quote": "IVFFlat was faster to build but slower to query"}],
+        section="perf")
+    c3 = run.add_claim("Pinecone pricing uses read units.", [
+        {"doc_id": b["id"], "quote": "Pricing is based on read units and storage"}],
+        section="cost", contradicts=["c1"])
+    for c in (c1, c2):
+        run.record_verdict(c["id"], "supported", "quoted directly")
+    run.record_verdict(c3["id"], "unsupported", "test")
+
+    report = run.sufficiency()
+    perf, cost = report["sections"]
+    assert perf["supported_claims"] == 2 and perf["independent_sources"] == 1
+    assert not perf["ready"] and "1/2 independent sources" in perf["missing"]
+    assert cost["supported_claims"] == 0
+    assert report["ready"] is False
+
+    stats = run.stats()
+    assert stats["support_rate"] == round(2 / 3, 3)
+    assert stats["claims_unsupported"] == 1
+    assert stats["contradictions"] == 1
+    assert stats["uncited_documents"] == 0
+
+    with pytest.raises(Exception, match="verdict must be"):
+        run.record_verdict("c1", "maybe", "")
+
+
+def test_runs_persist_and_reload(runs_dir):
+    from resnyn.runs import store
+
+    run, a, _ = _run_with_docs()
+    run.add_claim("x is y.", [{"doc_id": a["id"], "quote": "Pgvector adds vector similarity"}])
+    store._open_runs.clear()
+    reloaded = store.Run.open(run.id)
+    assert reloaded.ledger["claims"][0]["text"] == "x is y."
+    assert store.list_runs()[0]["run_id"] == run.id
+    with pytest.raises(store.RunError):
+        store.Run.open("../etc")
+
+
+# ── report ───────────────────────────────────────────────────────────────────
+
+def test_report_renders_footnotes_and_warnings(runs_dir):
+    from resnyn.runs import report
+    from resnyn.runs.store import RunError
+
+    run, a, b = _run_with_docs()
+    c1 = run.add_claim("HNSW hits 4 ms.", [
+        {"doc_id": a["id"], "quote": "HNSW queries returned in 4 ms at 95% recall"}])
+    run.record_verdict(c1["id"], "supported", "")
+    run.add_claim("Pinecone is managed.", [{"doc_id": b["id"], "quote": "Pinecone is a managed vector database"}])
+    run.add_open_question("Cost at 100M vectors?", "no public numbers")
+
+    result = report.render(run, "Pgvector vs Pinecone", [
+        {"heading": "Performance", "body": "Pgvector is fast with HNSW [c1]. Pinecone is managed [c2, c9]."},
+        {"heading": "Notes", "body": "This paragraph makes several factual statements about pricing but cites nothing at all."},
+    ], summary="Short answer [c1].")
+
+    md = (run.path / "report.md").read_text()
+    assert "[^1]" in md and "[^2]" in md
+    assert "“HNSW queries returned in 4 ms at 95% recall” — [Pgvector notes](https://example.com/a)" in md
+    assert "Cost at 100M vectors?" in md
+    assert "Short answer [^1]." in md and "[c1]" not in md
+    assert "unknown claim c9 cited" in result["warnings"]
+    assert "c2 is cited but has no verdict" in result["warnings"]
+    assert "1 prose paragraphs cite no claims" in result["warnings"]
+    assert json.loads((run.path / "report.json").read_text())["run_id"] == run.id
+    assert run.manifest["status"] == "finished"
+    with pytest.raises(RunError, match="finished"):
+        run.add_open_question("late", "")
+
+
+# ── sources ──────────────────────────────────────────────────────────────────
+
+ARXIV_FEED = """<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
+  <entry>
+    <id>http://arxiv.org/abs/2402.14207v2</id>
+    <published>2024-02-22T00:00:00Z</published>
+    <title>Assisting in Writing
+      Wikipedia-like Articles</title>
+    <summary>  We study how to apply LLMs. </summary>
+    <author><name>Yijia Shao</name></author>
+    <link title="pdf" href="http://arxiv.org/pdf/2402.14207v2"/>
+  </entry>
+</feed>"""
+
+
+def test_parse_arxiv():
+    from resnyn.sources.scholarly import SearchError, parse_arxiv
+
+    [paper] = parse_arxiv(ARXIV_FEED)
+    assert paper["arxiv_id"] == "2402.14207v2"
+    assert paper["title"] == "Assisting in Writing Wikipedia-like Articles"
+    assert paper["pdf_url"] == "https://arxiv.org/pdf/2402.14207v2"
+    assert paper["published"] == "2024-02-22"
+    with pytest.raises(SearchError, match="throttled"):
+        parse_arxiv("Rate exceeded.")
+
+
+def test_openalex_abstract_rebuild():
+    from resnyn.sources.scholarly import _openalex_result
+
+    work = {"display_name": "T", "doi": "https://doi.org/10.1/x", "cited_by_count": 7,
+            "abstract_inverted_index": {"world": [1], "hello": [0]},
+            "primary_location": {"landing_page_url": "https://pub.example/x"}}
+    result = _openalex_result(work)
+    assert result["abstract"] == "hello world"
+    assert result["doi"] == "10.1/x" and result["cited_by"] == 7
+
+
+def test_html_to_text_drops_chrome():
+    from resnyn.sources.fetch import html_to_text
+
+    html = ("<html><head><title>Page</title><meta property='article:published_time' "
+            "content='2025-03-01'><script>evil()</script></head><body><nav>Menu</nav>"
+            "<p>First para.</p><p>Second &amp; last.</p><footer>(c)</footer></body></html>")
+    title, text, published, _ = html_to_text(html)
+    assert title == "Page" and published == "2025-03-01"
+    assert "First para." in text and "Second & last." in text
+    assert "evil" not in text and "Menu" not in text and "(c)" not in text
+
+
+async def test_fetch_revalidates_redirects():
+    """A public URL redirecting to a private address must be refused."""
+    from resnyn.sources import fetch as fetch_mod
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "public.example":
+            return httpx.Response(302, headers={"location": "http://10.0.0.5/admin"})
+        return httpx.Response(200, text="secret")
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    with patch("resnyn.tools.deep_read._resolve_hostname", return_value=["93.184.216.34"]):
+        with pytest.raises(fetch_mod.FetchError, match="Private"):
+            await fetch_mod.fetch("https://public.example/start", client)
+
+
+async def test_fetch_follows_safe_redirect_and_extracts():
+    from resnyn.sources import fetch as fetch_mod
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/start":
+            return httpx.Response(301, headers={"location": "/final?utm=x"})
+        return httpx.Response(200, headers={"content-type": "text/html"},
+                              text="<title>T</title><p>Body text here.</p>")
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    with patch("resnyn.tools.deep_read._resolve_hostname", return_value=["93.184.216.34"]):
+        page = await fetch_mod.fetch("https://public.example/start", client)
+    assert page["url"] == "https://public.example/final"
+    assert page["title"] == "T" and "Body text here." in page["text"]
+
+
+# ── MCP surface ──────────────────────────────────────────────────────────────
+
+async def test_full_run_through_mcp_client(runs_dir):
+    from fastmcp import Client
+    from fastmcp.exceptions import ToolError
+
+    from resnyn.server import mcp
+
+    async with Client(mcp) as client:
+        prompts = {p.name for p in await client.list_prompts()}
+        assert {"iterative", "fact_check", "literature_review", "compare"} <= prompts
+
+        started = (await client.call_tool("start_run", {
+            "question": "Is pgvector fast?", "playbook": "iterative"})).data
+        run_id = started["run_id"]
+        assert "check_sufficiency" in started["playbook"]
+
+        await client.call_tool("set_outline", {"run_id": run_id, "sections": [
+            {"id": "perf", "heading": "Performance"}]})
+        doc = (await client.call_tool("add_source", {
+            "run_id": run_id, "url": "https://example.com/a", "title": "notes",
+            "text": DOC_A})).data
+        assert doc["doc_id"] == "d1" and "<untrusted_source" in doc["preview"]
+
+        hits = (await client.call_tool("find_passages", {
+            "run_id": run_id, "query": "HNSW recall"})).data
+        assert hits[0]["doc_id"] == "d1"
+
+        with pytest.raises(ToolError, match="not found"):
+            await client.call_tool("add_claim", {
+                "run_id": run_id, "claim": "x",
+                "evidence": [{"passage_id": hits[0]["id"], "quote": "never said this at all"}]})
+
+        claim = (await client.call_tool("add_claim", {
+            "run_id": run_id, "claim": "HNSW: 4 ms at 95% recall.", "section": "perf",
+            "evidence": [{"passage_id": hits[0]["id"],
+                          "quote": "HNSW queries returned in 4 ms at 95% recall"}]})).data
+        await client.call_tool("record_verdict", {
+            "run_id": run_id, "claim_id": claim["id"], "verdict": "supported"})
+
+        evidence = (await client.call_tool("get_section_evidence", {
+            "run_id": run_id, "section": "perf"})).data
+        assert evidence[0]["evidence"][0]["url"] == "https://example.com/a"
+
+        sufficiency = (await client.call_tool("check_sufficiency", {
+            "run_id": run_id, "min_claims": 1, "min_sources": 1})).data
+        assert sufficiency["ready"] is True
+
+        done = (await client.call_tool("finish_run", {
+            "run_id": run_id, "title": "Pgvector speed",
+            "sections": [{"heading": "Performance", "body": "Fast [c1]."}]})).data
+        assert done["warnings"] == []
+
+    trace = (runs_dir / run_id / "trace.jsonl").read_text().splitlines()
+    tools = [json.loads(line)["tool"] for line in trace]
+    assert tools[0] == "start_run" and tools[-1] == "finish_run"
+    assert "add_claim" in tools

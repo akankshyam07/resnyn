@@ -192,15 +192,34 @@ Each phase ends with a working, tested project and a changelog entry.
   imports are lazy and name the extra to install; `doctor` reports installed extras.
 - [x] Port tests; keep the untrusted-content sanitiser for text returned to the host.
 
-### Phase 2: Runs, ledger and free sources
-- `RunDirectory`, `manifest.json`, `trace.jsonl`; every MCP call is logged.
-- Documents, passages, claims, verdicts, open questions in the ledger.
-- Deterministic quote checking; `find_passages` returns exact spans with offsets.
-- Free sources: HTTP fetch with readability extraction, arXiv, OpenAlex, Crossref,
-  Semantic Scholar, local files, and `add_source` for host-fetched content.
-- Tavily and Firecrawl (already in the `[search]` extra) are used only when their keys
-  are set.
-- Content-addressed cache so `resnyn replay <run>` works offline.
+### Phase 2: Runs, ledger and free sources *(core done)*
+- [x] Run directories under `~/.resnyn/runs/`: `manifest.json`, `trace.jsonl` (every MCP
+  call), `ledger.json`, full source text in `documents/`. The ledger is one JSON file
+  rewritten atomically rather than several JSONL files; it holds only metadata and
+  offsets, so this stays small.
+- [x] Documents, passages (paragraph/sentence spans with offsets), claims, verdicts,
+  open questions, an outline, and the user's constraints.
+- [x] Deterministic quote checking at `add_claim`: exact, then case/typography/whitespace
+  folded; claims with unfound quotes are rejected. Read-before-cite follows for free.
+- [x] Exact and near-duplicate detection (5-word shingles, Jaccard ≥ 0.6);
+  `independent_sources` per claim collapses duplicates.
+- [x] `check_sufficiency` and `get_section_evidence`, from "Don't Stop Early"
+  (arXiv 2604.24978) and WebWeaver (2509.13312): evidence-based stopping per section,
+  and writing one section at a time from its own evidence.
+- [x] Claim fields from the attribution literature: `verifiable` (VeriScore), `stance`
+  and `contradicts` (DeepTRACE one-sidedness, PaperQA2 contradictions).
+- [x] Ledger metrics: support rate, single-source claims, uncited documents,
+  contradictions, independent documents and domains.
+- [x] Free sources: keyless HTTP fetch (stdlib or trafilatura extraction, pypdf for PDFs,
+  SSRF checks on every redirect hop), arXiv, OpenAlex, and `add_source`.
+- [x] `finish_run` renders `report.md` / `report.json` with quoted footnotes and
+  warnings; playbooks served as MCP prompts and via `get_playbook` (pulled forward from
+  phase 3).
+- [ ] Crossref, Semantic Scholar (needs backoff: 429s without a key), local files.
+- [ ] Content-addressed fetch cache so `resnyn replay <run>` works offline
+  (BrowseComp-Plus-style frozen corpora for evaluation).
+- [ ] `outputSchema` on tools, with key fields repeated in descriptions (Claude Code
+  doesn't show the schema to the model).
 
 ### Phase 3: Playbooks and host integration
 - Playbooks as MCP prompts: `iterative` (today's loop, rewritten as instructions),

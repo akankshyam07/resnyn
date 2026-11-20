@@ -18,6 +18,10 @@ TAVILY_API_KEY: str = _optional("TAVILY_API_KEY")
 FIRECRAWL_API_KEY: str = _optional("FIRECRAWL_API_KEY")
 YOUTUBE_API_KEY: str = _optional("YOUTUBE_API_KEY")
 
+# ── Runs ──────────────────────────────────────────────────────────────────────
+# Every research run gets a directory here: manifest, trace, evidence ledger, report.
+RUNS_DIR: str = _optional("RESNYN_RUNS_DIR", "~/.resnyn/runs")
+
 # ── Output ────────────────────────────────────────────────────────────────────
 NOTION_API_KEY: str = _optional("NOTION_API_KEY")
 DEFAULT_OUTPUT_DIR: str = _optional("DEFAULT_OUTPUT_DIR", "./outputs")

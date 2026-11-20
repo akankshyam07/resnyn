@@ -29,7 +29,9 @@ diagrams = [
     "graphviz>=0.20.0",
 ]
 memory = ["chromadb>=0.5.0"]
-all = ["resnyn[search,video,docx,notion,diagrams,memory]"]
+pdf = ["pypdf>=4.0.0"]
+extract = ["trafilatura>=1.8.0"]
+all = ["resnyn[search,video,docx,notion,diagrams,memory,pdf,extract]"]
 dev = [
     "resnyn[all]",
     "pytest>=8.0",
