@@ -215,7 +215,10 @@ Each phase ends with a working, tested project and a changelog entry.
 - [x] `finish_run` renders `report.md` / `report.json` with quoted footnotes and
   warnings; playbooks served as MCP prompts and via `get_playbook` (pulled forward from
   phase 3).
-- [ ] Crossref, Semantic Scholar (needs backoff: 429s without a key), local files.
+- [x] Crossref and Semantic Scholar through `search_papers`, with retry and backoff on
+  429 / 5xx (Crossref's public pool allows one list query per second; Semantic Scholar's
+  keyless pool is shared by all anonymous users). Local files and folders through
+  `add_files` (text, Markdown, HTML, PDF).
 - [ ] Content-addressed fetch cache so `resnyn replay <run>` works offline
   (BrowseComp-Plus-style frozen corpora for evaluation).
 - [ ] `outputSchema` on tools, with key fields repeated in descriptions (Claude Code

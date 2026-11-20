@@ -19,7 +19,7 @@ from resnyn.runs import report, store
 from resnyn.runs.playbooks import PLAYBOOKS, playbook_text
 from resnyn.runs.store import Run, RunError
 from resnyn.sources import fetch as fetch_source
-from resnyn.sources import scholarly
+from resnyn.sources import local, scholarly
 from resnyn.tools import web_search
 
 logging.basicConfig(
@@ -237,7 +237,10 @@ async def search_papers(query: str, source: str = "openalex", limit: int = 10) -
 
     Args:
         query:  Search terms.
-        source: "openalex" (all fields, with citation counts) or "arxiv" (preprints).
+        source: "openalex" (all fields, with citation counts) | "arxiv" (preprints) |
+                "crossref" (DOI registry; best for exact titles and DOIs, abstracts often
+                missing) | "semantic_scholar" (citation counts and open-access PDFs; its
+                keyless tier is often rate limited, so try openalex first).
         limit:  Max results (1-50).
 
     Returns:
@@ -343,6 +346,47 @@ def add_source(
         lambda run: _document_handle(run, run.add_document(
             url, title, text, origin="host", meta={"published": published})),
     )
+
+
+@mcp.tool()
+def add_files(run_id: str, path: str) -> dict[str, Any]:
+    """
+    Store local files as sources: one file, or every supported file under a folder.
+
+    Args:
+        run_id: From start_run.
+        path:   A .txt, .md, .markdown, .rst, .tex, .html, .htm or .pdf file, or a folder
+                (walked recursively; hidden entries and symlinks skipped, 200 files max).
+
+    Returns:
+        {"added": [same shape as fetch, url is a file:// URI],
+         "skipped": [{"path", "reason"}], "truncated": bool}
+    """
+    def action(run: Run) -> dict[str, Any]:
+        try:
+            files, truncated = local.collect(path)
+        except local.LocalError as exc:
+            raise RunError(str(exc)) from exc
+        added, skipped = [], []
+        for file in files:
+            try:
+                page = local.read(file)
+            except local.LocalError as exc:
+                skipped.append({"path": str(file), "reason": str(exc)})
+                continue
+            if not page["text"].strip():
+                skipped.append({"path": str(file), "reason": "no readable text"})
+                continue
+            doc = run.add_document(page["url"], page["title"], page["text"], origin="local",
+                                   meta={"published": page["published"],
+                                         "content_type": page["content_type"],
+                                         "extractor": page["extractor"]})
+            added.append(_document_handle(run, doc))
+        if not added and not skipped:
+            raise RunError(f"no supported files under {path}")
+        return {"added": added, "skipped": skipped, "truncated": truncated}
+
+    return _traced(run_id, "add_files", {"path": path}, action)
 
 
 @mcp.tool()

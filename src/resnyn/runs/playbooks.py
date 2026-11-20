@@ -13,7 +13,9 @@ PROTOCOL = """\
 2. `set_outline(run_id, sections)` — 3-7 sections, each a sub-question the report must
    answer. Revise it with another set_outline call as you learn.
 3. Gather sources:
-   - `search_papers(query, source="openalex"|"arxiv")` for scholarly work.
+   - `search_papers(query, source="openalex"|"arxiv"|"crossref"|"semantic_scholar")`
+     for scholarly work.
+   - `add_files(run_id, path)` stores a local file or folder the user points you at.
    - `search_web(query)` if the server has a search key, or your own web search tool.
    - `fetch(run_id, url)` stores a page or PDF; `add_source(run_id, url, title, text)`
      stores text you fetched yourself. Both return a doc_id and a short preview, not the

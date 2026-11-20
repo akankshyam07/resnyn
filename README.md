@@ -15,8 +15,8 @@ the agent's own plan, and resnyn adds nothing to your bill.
 - Plan: [ROADMAP.md](ROADMAP.md)
 
 > **Status: phase 2 core is in.** Research runs, the evidence ledger, quote checking,
-> free scholarly search and keyless fetch work today. Offline replay, Crossref /
-> Semantic Scholar / local files and evaluation are still to come; see
+> free scholarly search (OpenAlex, arXiv, Crossref, Semantic Scholar), keyless fetch and
+> local files work today. Offline replay and evaluation are still to come; see
 > [ROADMAP.md](ROADMAP.md). Don't add model-provider keys back.
 
 ---
@@ -69,10 +69,11 @@ Your agent drives a **run**; resnyn stores everything about it and checks the ev
 |---|---|
 | `start_run` | creates a run for a question (+ the user's constraints) and returns a playbook |
 | `set_outline` | sub-questions the report must answer; claims attach to them |
-| `search_papers` | OpenAlex (with citation counts) or arXiv, no key |
+| `search_papers` | OpenAlex, arXiv, Crossref or Semantic Scholar, no key; retries with backoff when throttled |
 | `search_web` | Tavily, only if `TAVILY_API_KEY` is set; otherwise the agent uses its own search |
 | `fetch` | downloads a page or PDF (SSRF-checked on every redirect) and stores its full text |
 | `add_source` | stores text the agent fetched itself |
+| `add_files` | stores a local file, or a folder of them (text, Markdown, HTML, PDF) |
 | `find_passages` | BM25 search over stored passages; returns exact spans with offsets |
 | `add_claim` | one atomic claim + verbatim quotes; **rejected if a quote isn't in the source** |
 | `record_verdict` | the agent's judgement: supported / partial / unsupported |
@@ -182,7 +183,7 @@ src/resnyn/
   server.py      MCP tools; main() runs the server (resnyn-mcp, python -m resnyn)
   config.py      env loading (no model keys)
   runs/          run directories, evidence ledger, quote checks, report renderer, playbooks
-  sources/       keyless fetch (HTML / PDF) and scholarly search (arXiv, OpenAlex)
+  sources/       keyless fetch (HTML / PDF), local files, scholarly search (arXiv, OpenAlex, Crossref, Semantic Scholar)
   agent/         untrusted-content sanitising, schemas
   tools/         search, deep read, video transcripts, diagram and document renderers, URL safety
   templates/     v0.1 section definitions per doc type (not used by the renderer)
