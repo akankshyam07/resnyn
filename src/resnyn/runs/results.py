@@ -1,4 +1,4 @@
-"""Result shapes of the MCP tools, as TypedDicts.
+"""Result shapes of the MCP tools, and of report.json, as TypedDicts.
 
 FastMCP turns each tool's return annotation into its MCP `outputSchema`, so these are the
 contract a client validates `structuredContent` against. They stay plain dicts at runtime.
@@ -209,5 +209,60 @@ class FinishResult(TypedDict):
     """Paths of the rendered report, final stats and warnings to show the user."""
     report_md: str
     report_json: str
+    stats: Stats
+    warnings: list[str]
+
+
+# ── report.json ──────────────────────────────────────────────────────────────
+
+class ReportStatement(TypedDict):
+    """One statement sentence of the prose and the ledger claims it cites (none: uncited)."""
+    text: str
+    claims: list[str]
+
+
+class ReportSection(TypedDict):
+    """A written section. sources are the independent documents its cited claims rest on."""
+    heading: str
+    body: str
+    sentences: int
+    uncited_sentences: list[str]
+    sources: list[str]
+    statements: list[ReportStatement]
+
+
+class ReportClaim(Claim):
+    """A cited claim with its footnote number; evidence holds the verified quotes."""
+    number: int
+
+
+class ReportSource(TypedDict):
+    """A cited document and the claims that quote it. origin "fetch" means resnyn resolved
+    the URL itself; "host" and "local" text was supplied to it."""
+    id: str
+    url: str
+    title: str
+    origin: str
+    published: str | None
+    near_duplicate_of: str | None
+    claims: list[str]
+
+
+class Report(TypedDict):
+    """report.json: prose -> statements -> claims -> quotes -> sources, plus the checks."""
+    schema_version: int
+    run_id: str
+    title: str
+    question: str
+    constraints: list[str]
+    playbook: str
+    finished_at: str
+    summary: str
+    summary_statements: list[ReportStatement]
+    sections: list[ReportSection]
+    cited_claims: list[ReportClaim]
+    sources: list[ReportSource]
+    open_questions: list[OpenQuestion]
+    documents: list[dict[str, Any]]
     stats: Stats
     warnings: list[str]

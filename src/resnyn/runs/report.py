@@ -1,13 +1,15 @@
 """Render a finished run into report.md and report.json.
 
-The host writes the prose and cites ledger claims inline as [c3]. The renderer turns
-those into numbered footnotes that quote the exact evidence, and records every problem it
-finds (unknown claim ids, citing claims judged unsupported, sentences that cite nothing,
-sections resting on one source) instead of hiding them.
+The host writes the prose and cites ledger claims inline as [c3]. `build` links that
+prose to the ledger (sentence -> claims -> verified quotes -> sources) and records every
+problem it finds (unknown claim ids, citing claims judged unsupported, sentences that cite
+nothing, sections resting on one source) instead of hiding them. The Markdown and Word
+renderers read only that structure, so report.json alone is enough to re-render.
 """
 
 import json
 import re
+from pathlib import Path
 from typing import Any
 
 from resnyn.runs import text as textutil
@@ -15,8 +17,15 @@ from resnyn.runs.store import Run, RunError, _now, _write_json_atomic
 
 _CITE = re.compile(r"\[(c\d+(?:\s*,\s*c\d+)*)\]")
 _CODE_BLOCK = re.compile(r"```.*?(?:```|\Z)", re.DOTALL)
+_FOOTNOTE_REF = re.compile(r"\[\^(\d+)\]:?")
+_XML_ILLEGAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 # Shorter sentences are mostly transitions and headings-in-prose, not statements of fact.
 MIN_SENTENCE_WORDS = 8
+# Version of the report.json layout (results.Report). 2 added statements and sources.
+SCHEMA_VERSION = 2
+# Only "fetch" means resnyn resolved the URL itself; for the others the host vouches.
+_ORIGINS = {"fetch": "fetched by resnyn", "host": "text supplied by the host agent",
+            "local": "local file"}
 
 
 def render(run: Run, title: str, sections: list[dict[str, str]], summary: str) -> dict[str, Any]:
@@ -59,14 +68,35 @@ def compose(
     run: Run, title: str, sections: list[dict[str, str]], summary: str, stamp: str
 ) -> tuple[str, dict[str, Any]]:
     """Build the report Markdown and the report.json content for `run`, without writing."""
+    report = build(run, title, sections, summary, stamp)
+    return to_markdown(report), report
+
+
+def build(
+    run: Run, title: str, sections: list[dict[str, str]], summary: str, stamp: str
+) -> dict[str, Any]:
+    """Build the report (results.Report): prose linked to claims, quotes and sources.
+
+    Every statement sentence lists the claims it cites, every cited claim carries its
+    verified quotes with passage ids and offsets, and every cited source lists the claims
+    resting on it. Renderers read only this structure, never the run.
+    """
     claims = {c["id"]: c for c in run.ledger["claims"]}
-    footnotes: dict[str, int] = {}
+    numbers: dict[str, int] = {}
     warnings: list[str] = []
 
-    def replace(match: re.Match[str]) -> str:
-        """Turn [c1, c3] into [1][2], numbering claims in order of first use."""
-        refs = []
-        for claim_id in (part.strip() for part in match.group(1).split(",")):
+    def check(label: str, body: str) -> dict[str, Any]:
+        """Number the claims one block of prose cites and record what is wrong with it."""
+        statements = [{"text": sentence,
+                       "claims": [cid for cid in dict.fromkeys(_cited_ids(sentence))
+                                  if cid in claims]}
+                      for sentence in _sentences(body)]
+        uncited = [s["text"] for s in statements if not _CITE.search(s["text"])]
+        if uncited:
+            warnings.append(f"{label}: {len(uncited)} of {len(statements)} sentences cite no "
+                            f"claims, e.g. \"{_one_line(uncited[0], 80)}\"")
+        cited = []
+        for claim_id in _cited_ids(body):
             claim = claims.get(claim_id)
             if claim is None:
                 warnings.append(f"unknown claim {claim_id} cited")
@@ -75,23 +105,13 @@ def compose(
                 warnings.append(f"{claim_id} is cited but was judged unsupported")
             elif claim["verdict"] is None:
                 warnings.append(f"{claim_id} is cited but has no verdict")
-            footnotes.setdefault(claim_id, len(footnotes) + 1)
-            refs.append(f"[^{footnotes[claim_id]}]")
-        return "".join(refs)
-
-    def check(label: str, body: str) -> dict[str, Any]:
-        """Warn about uncited sentences and single-source reliance in one block of prose."""
-        total, uncited = _sentences(body)
-        if uncited:
-            warnings.append(f"{label}: {len(uncited)} of {total} sentences cite no claims, "
-                            f"e.g. \"{_one_line(uncited[0], 80)}\"")
-        cited = [claims[cid] for cid in _cited_ids(body) if cid in claims]
+            numbers.setdefault(claim_id, len(numbers) + 1)
+            cited.append(claim)
         sources = sorted(run._independent_docs([e for c in cited for e in c["evidence"]]))
-        return {"sentences": total, "uncited_sentences": uncited, "sources": sources}
+        return {"sentences": len(statements), "uncited_sentences": uncited,
+                "sources": sources, "statements": statements}
 
-    check("summary", summary)
-    summary_md = _CITE.sub(replace, summary.strip())
-    body_md: list[str] = []
+    summary_statements = check("summary", summary)["statements"]
     rendered_sections = []
     for section in sections:
         heading = (section.get("heading") or "").strip() or "Untitled"
@@ -100,51 +120,123 @@ def compose(
         if len(checked["sources"]) == 1:
             warnings.append(
                 f'section "{heading}" rests on a single source ({checked["sources"][0]})')
-        rendered = _CITE.sub(replace, body)
-        body_md.append(f"## {heading}\n\n{rendered}\n")
         rendered_sections.append({"heading": heading, "body": body, **checked})
 
+    cited_by: dict[str, list[str]] = {}
+    for claim_id in numbers:
+        for item in claims[claim_id]["evidence"]:
+            ids = cited_by.setdefault(item["doc_id"], [])
+            if claim_id not in ids:
+                ids.append(claim_id)
+    sources = []
+    for doc_id, claim_ids in cited_by.items():
+        doc = run.document(doc_id)
+        sources.append({
+            "id": doc_id, "url": doc["url"], "title": doc["title"],
+            "origin": doc.get("origin", ""), "published": doc.get("published") or None,
+            "near_duplicate_of": doc.get("near_duplicate_of"), "claims": claim_ids,
+        })
+
     manifest = run.manifest
-    lines = [f"# {title.strip() or manifest['question']}", ""]
-    lines.append(f"**Question:** {manifest['question']}  ")
-    if manifest.get("constraints"):
-        lines.append(f"**Constraints:** {'; '.join(manifest['constraints'])}  ")
-    lines.append(f"**Run:** `{run.id}` · {stamp}")
-    lines.append("")
-    if summary_md:
-        lines += [summary_md, ""]
-    lines += body_md
-
-    questions = run.ledger["open_questions"]
-    if questions:
-        lines += ["## Open questions", ""]
-        lines += [f"- {q['question']}" + (f" — {q['reason']}" if q["reason"] else "")
-                  for q in questions]
-        lines.append("")
-
-    stats = run.stats()
-    lines += ["## About this report", "", _quality_line(stats), ""]
-    if warnings:
-        lines += ["Warnings:", ""] + [f"- {w}" for w in dict.fromkeys(warnings)] + [""]
-
-    for claim_id, number in footnotes.items():
-        lines.append(f"[^{number}]: {_footnote(run, claims[claim_id])}")
-    lines.append("")
-
-    report = {
+    return {
+        "schema_version": SCHEMA_VERSION,
         "run_id": run.id,
         "title": title,
         "question": manifest["question"],
         "constraints": manifest.get("constraints", []),
+        "playbook": manifest.get("playbook", ""),
+        "finished_at": stamp,
         "summary": summary,
+        "summary_statements": summary_statements,
         "sections": rendered_sections,
-        "cited_claims": [claims[cid] for cid in footnotes],
-        "open_questions": questions,
+        "cited_claims": [{**claims[cid], "number": n} for cid, n in numbers.items()],
+        "sources": sources,
+        "open_questions": run.ledger["open_questions"],
         "documents": run.ledger["documents"],
-        "stats": stats,
+        "stats": run.stats(),
         "warnings": list(dict.fromkeys(warnings)),
     }
-    return "\n".join(lines), report
+
+
+def to_markdown(report: dict[str, Any]) -> str:
+    """Render a report (as `build` returns it, or a stored report.json of this version)."""
+    numbers = {c["id"]: c["number"] for c in report["cited_claims"]}
+    sources = {s["id"]: s for s in report["sources"]}
+
+    def footnotes(match: re.Match[str]) -> str:
+        """Turn [c1, c3] into [^1][^2]; ids the ledger doesn't know are dropped."""
+        ids = (part.strip() for part in match.group(1).split(","))
+        return "".join(f"[^{numbers[cid]}]" for cid in ids if cid in numbers)
+
+    lines = [f"# {report['title'].strip() or report['question']}", ""]
+    lines.append(f"**Question:** {report['question']}  ")
+    if report["constraints"]:
+        lines.append(f"**Constraints:** {'; '.join(report['constraints'])}  ")
+    lines.append(f"**Run:** `{report['run_id']}` · {report['finished_at']}")
+    lines.append("")
+    summary = _CITE.sub(footnotes, report["summary"].strip())
+    if summary:
+        lines += [summary, ""]
+    for section in report["sections"]:
+        lines.append(f"## {section['heading']}\n\n{_CITE.sub(footnotes, section['body'])}\n")
+
+    if report["open_questions"]:
+        lines += ["## Open questions", ""]
+        lines += [f"- {q['question']}" + (f" — {q['reason']}" if q["reason"] else "")
+                  for q in report["open_questions"]]
+        lines.append("")
+
+    if sources:
+        lines += ["## Sources", ""]
+        for source in sources.values():
+            count = len(source["claims"])
+            notes = [_ORIGINS.get(source["origin"], source["origin"] or "origin not recorded"),
+                     f"cited by {count} claim{'s' if count != 1 else ''}"]
+            if source["near_duplicate_of"]:
+                notes.append(f"near-duplicate of {source['near_duplicate_of']}")
+            lines.append(f"- {source['id']}: {_source_link(source)} ({'; '.join(notes)})")
+        lines.append("")
+
+    lines += ["## About this report", "", _quality_line(report["stats"]), ""]
+    if report["warnings"]:
+        lines += ["Warnings:", ""] + [f"- {w}" for w in report["warnings"]] + [""]
+
+    for claim in report["cited_claims"]:
+        parts = [f"*{claim['verdict'] or 'not judged'}*"]
+        parts += [f"“{_one_line(item['quote'])}” — {_source_link(sources[item['doc_id']])}"
+                  for item in claim["evidence"]]
+        lines.append(f"[^{claim['number']}]: {' · '.join(parts)}")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def write_docx(report: dict[str, Any], path: Path) -> None:
+    """Write the report as a Word file at `path` (needs the `docx` extra)."""
+    try:
+        from docx import Document
+    except ImportError as exc:
+        raise RunError("Word output needs: pip install 'resnyn[docx]'") from exc
+    document = Document()
+    # ponytail: converts the Markdown line by line; inline Markdown (bold, links, tables)
+    # stays literal. Build from the report structure if Word output needs real formatting.
+    for line in to_markdown(report).splitlines():
+        # XML cannot hold control characters, and source titles are third-party text.
+        line = _XML_ILLEGAL.sub("", _FOOTNOTE_REF.sub(r"[\1]", line)).strip()
+        if line.startswith("## "):
+            document.add_heading(line[3:], level=2)
+        elif line.startswith("# "):
+            document.add_heading(line[2:], level=0)
+        elif line.startswith("- "):
+            document.add_paragraph(line[2:], style="List Bullet")
+        elif line:
+            document.add_paragraph(line)
+    document.save(str(path))
+
+
+def _source_link(source: dict[str, Any]) -> str:
+    """A source as a Markdown link, or its title or id when it has no URL."""
+    label = source["title"] or source["url"] or source["id"]
+    return f"[{label}]({source['url']})" if source["url"] else label
 
 
 def _cited_ids(text: str) -> list[str]:
@@ -152,26 +244,22 @@ def _cited_ids(text: str) -> list[str]:
     return [part.strip() for m in _CITE.finditer(text) for part in m.group(1).split(",")]
 
 
-def _sentences(body: str) -> tuple[int, list[str]]:
-    """Count the statement sentences in `body` and return those with no [cN] citation.
+def _sentences(body: str) -> list[str]:
+    """The statement sentences in `body`, whitespace collapsed, citations left in.
 
     Headings, tables and code are skipped, and so are sentences under MIN_SENTENCE_WORDS.
     A citation placed after the full stop ("... fast. [c1]") stays with its sentence,
     because the splitter only breaks before a capital letter or digit.
     """
-    total = 0
-    uncited: list[str] = []
+    out: list[str] = []
     for paragraph in re.split(r"\n\s*\n", _CODE_BLOCK.sub("", body)):
         paragraph = paragraph.strip()
         if paragraph.startswith(("#", "|")):
             continue
-        for sentence in textutil._SENTENCE_END.split(paragraph):
-            if len(_CITE.sub("", sentence).split()) < MIN_SENTENCE_WORDS:
-                continue
-            total += 1
-            if not _CITE.search(sentence):
-                uncited.append(" ".join(sentence.split()))
-    return total, uncited
+        out += [" ".join(sentence.split())
+                for sentence in textutil._SENTENCE_END.split(paragraph)
+                if len(_CITE.sub("", sentence).split()) >= MIN_SENTENCE_WORDS]
+    return out
 
 
 def _quality_line(stats: dict[str, Any]) -> str:
@@ -184,18 +272,6 @@ def _quality_line(stats: dict[str, Any]) -> str:
         f"{stats['claims_single_source']} claims rest on a single source; "
         f"{stats['open_questions']} open questions."
     )
-
-
-def _footnote(run: Run, claim: dict[str, Any]) -> str:
-    """Footnote text: verdict plus each quote with its source."""
-    verdict = claim["verdict"] or "not judged"
-    parts = [f"*{verdict}*"]
-    for item in claim["evidence"]:
-        doc = run.document(item["doc_id"])
-        label = doc["title"] or doc["url"] or doc["id"]
-        source = f"[{label}]({doc['url']})" if doc["url"] else label
-        parts.append(f"“{_one_line(item['quote'])}” — {source}")
-    return " · ".join(parts)
 
 
 def _one_line(text: str, limit: int = 300) -> str:

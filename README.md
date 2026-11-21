@@ -82,7 +82,7 @@ Your agent drives a **run**; resnyn stores everything about it and checks the ev
 | `check_sufficiency` | per section: enough supported claims from enough independent sources? |
 | `get_section_evidence` | everything needed to write one section, without re-reading sources |
 | `get_run` / `list_runs` | compact run state (for resuming after context compaction) / recent runs |
-| `finish_run` | renders `report.md` + `report.json` with quoted footnotes, quality stats and warnings (unknown or unsupported citations, sentences that cite no claim, sections resting on one source) |
+| `finish_run` | renders `report.md` + `report.json` with quoted footnotes, a source list that says which URLs resnyn fetched itself, quality stats and warnings (unknown or unsupported citations, sentences that cite no claim, sections resting on one source). `report.json` links each sentence to its claims, quotes (passage ids and offsets) and sources |
 | `get_playbook` | playbook text, for clients without MCP prompt support |
 | `doctor`, `get_research_history` | config check (keys, extras, run directory, fetch cache); v0.1 memory history |
 
@@ -146,6 +146,7 @@ resnyn inspect                       # recent runs, newest first
 resnyn inspect <run_id>              # sources, outline readiness, claims, open questions, trace summary
 resnyn inspect <run_id> --verdict partial   # only claims with that verdict (or: unjudged)
 resnyn render <run_id> -o report.md  # rebuild a finished run's report (--format json for the data)
+resnyn render <run_id> --format docx -o report.docx   # Word file; needs the docx extra
 resnyn replay <run_id>               # re-drive the run's trace offline; exit status 1 if the ledger differs
 resnyn doctor                        # same checks as the doctor tool; exit status 1 if not ready
 ```
@@ -167,7 +168,7 @@ own `documents/` folder.
 | 1 | Remove server-side models, `src/` layout, light core with optional extras *(done)* |
 | 2 | Run directories, evidence ledger, quote checks, free sources *(core done)*, offline replay |
 | 3 | Playbooks as MCP prompts, a Claude Code skill and Codex `AGENTS.md` guidance *(done)* |
-| 4 | `resnyn` CLI (`inspect`, `render`, `replay`, `doctor` *done*), claim-linked reports (MD / JSON core, DOCX / Notion extras) |
+| 4 | `resnyn` CLI (`inspect`, `render`, `replay`, `doctor`) and claim-linked reports (MD / JSON core, DOCX extra) *done*; PDF / Notion renderers and report profiles to come |
 | 5 | Evaluation through headless Claude Code / Codex, metrics from ledgers |
 | 6 | Optional: memory as a corpus of past evidence |
 

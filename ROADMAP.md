@@ -262,8 +262,19 @@ Each phase ends with a working, tested project and a changelog entry.
   sources are checked for consistency, not re-derived. Replay stops at the first call
   it cannot repeat, because later document and claim ids depend on it; runs traced
   before this change stop where an argument was shortened.
-- [ ] Report schema built around claims and passages; Markdown and JSON in core, DOCX /
-  PDF / Notion as extras.
+- [x] Report schema built around claims and passages; Markdown and JSON in core, DOCX as
+  an extra. `report.json` (schema version 2, `results.Report`) links the prose down to
+  the evidence: each statement sentence lists the claims it cites, each cited claim
+  carries its footnote number and verified quotes with passage ids and offsets, and each
+  cited source lists the claims resting on it and its `origin`. The report gains a
+  Sources section that says which URLs resnyn fetched itself and which text the host
+  supplied (arXiv 2604.03173: 3-13% of URLs cited by deep research agents are
+  hallucinated; only a fetched URL was resolved by resnyn). Renderers read the report
+  and never the run, so `report.json` alone is enough to re-render: Markdown in core,
+  and `resnyn render --format docx` with the `docx` extra (inline Markdown stays literal
+  in the Word file).
+- [ ] PDF and Notion renderers over the same report structure. The v0.1 writers in
+  `tools/write_document.py` take plain sections and are not wired to it.
 - [x] `finish_run` warnings per sentence, not per paragraph: uncited sentences and
   sections resting on one source (the two error types in arXiv 2608.24306 that can be
   detected without a model). Each section, and the summary, is split into sentences;

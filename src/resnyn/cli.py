@@ -126,12 +126,17 @@ def _render(run: Run, fmt: str, output: str) -> int:
     markdown, data = report.rerender(run)
     text = markdown if fmt == "md" else json.dumps(data, indent=2, ensure_ascii=False) + "\n"
     if not output:
+        if fmt == "docx":
+            raise RunError("--format docx needs --output")
         sys.stdout.write(text)
         return 0
     target = Path(output).expanduser().resolve()
     if target.is_relative_to(run.path.resolve()):
         raise RunError("finished runs are immutable; choose an --output outside the run directory")
-    target.write_text(text, encoding="utf-8")
+    if fmt == "docx":
+        report.write_docx(data, target)
+    else:
+        target.write_text(text, encoding="utf-8")
     for warning in data["warnings"]:
         print(f"warning: {_plain(warning)}", file=sys.stderr)
     print(target)
@@ -188,7 +193,8 @@ def _parser() -> argparse.ArgumentParser:
 
     render = commands.add_parser("render", help="rebuild a finished run's report")
     render.add_argument("run_id")
-    render.add_argument("--format", choices=["md", "json"], default="md")
+    render.add_argument("--format", choices=["md", "json", "docx"], default="md",
+                        help="docx needs --output and the docx extra")
     render.add_argument("-o", "--output", default="", help="write here instead of stdout")
 
     replay = commands.add_parser(

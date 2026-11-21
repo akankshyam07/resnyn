@@ -84,6 +84,22 @@ def test_render_writes_output_but_never_into_the_run(finished_run, tmp_path, cap
     assert "immutable" in capsys.readouterr().err
 
 
+def test_render_writes_a_word_file_from_the_report(finished_run, tmp_path, capsys):
+    docx = pytest.importorskip("docx")
+    assert cli.main(["render", finished_run.id, "--format", "docx"]) == 2
+    assert "needs --output" in capsys.readouterr().err
+    target = tmp_path / "out.docx"
+    assert cli.main(["render", finished_run.id, "--format", "docx", "-o", str(target)]) == 0
+    lines = [p.text for p in docx.Document(str(target)).paragraphs]
+    assert lines[0] == "Pgvector vs Pinecone" and "HNSW is fast [1]." in lines
+    # the escape character in the source title is dropped: XML cannot hold it
+    assert "d1: [Pgvector [31mnotes](https://example.com/a) (fetched by resnyn; cited by 1 claim)" in lines
+    assert any(line.startswith("[1] *supported* · “HNSW queries returned") for line in lines)
+    with patch.dict("sys.modules", {"docx": None}):
+        assert cli.main(["render", finished_run.id, "--format", "docx", "-o", str(target)]) == 2
+    assert "resnyn[docx]" in capsys.readouterr().err
+
+
 def test_render_and_inspect_report_errors(capsys):
     store._open_runs.clear()
     open_run = store.Run.create("unfinished?", "iterative")

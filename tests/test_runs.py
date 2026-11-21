@@ -220,6 +220,7 @@ def test_report_renders_footnotes_and_warnings(runs_dir):
     stored = json.loads((run.path / "report.json").read_text())
     assert stored["run_id"] == run.id
     assert stored["sections"][0]["sources"] == [a["id"], b["id"]]
+    assert stored["sections"][0]["statements"] == []  # both sentences are under eight words
     assert stored["sections"][1]["uncited_sentences"] == [
         "This paragraph makes several factual statements about pricing but cites nothing at all."]
     assert run.manifest["status"] == "finished"
@@ -269,7 +270,50 @@ def test_report_single_source_ignores_near_duplicates_and_empty_bodies(runs_dir)
 
     assert f'section "Speed" rests on a single source ({a["id"]})' in data["warnings"]
     assert data["sections"][1] == {
-        "heading": "Empty", "body": "", "sentences": 0, "uncited_sentences": [], "sources": []}
+        "heading": "Empty", "body": "", "sentences": 0, "uncited_sentences": [], "sources": [],
+        "statements": []}
+
+
+def test_report_links_statements_to_claims_quotes_and_sources(runs_dir):
+    from pydantic import TypeAdapter
+
+    from resnyn.runs import report
+    from resnyn.runs.results import Report
+
+    run, a, b = _run_with_docs()
+    mirror = run.add_document("", "Mirror", DOC_A + "\n\nReposted.", "local")
+    quote = "HNSW queries returned in 4 ms at 95% recall"
+    run.record_verdict(run.add_claim("HNSW hits 4 ms.", [
+        {"doc_id": a["id"], "quote": quote}, {"doc_id": mirror["id"], "quote": quote}])["id"],
+        "supported", "")
+    run.add_claim("Pinecone is managed.", [
+        {"doc_id": b["id"], "quote": "Pinecone is a managed vector database"}])
+    run.add_claim("Never cited.", [{"doc_id": b["id"], "quote": "Pinecone is a managed vector"}])
+    body = ("Pgvector answers HNSW queries in four milliseconds on this hardware [c2, c1, c7]. "
+            "Nobody has measured what happens to it beyond a billion vectors.")
+    markdown, data = report.compose(run, "T", [{"heading": "Speed", "body": body}],
+                                    "Pgvector is the faster of the two on this benchmark [c1].",
+                                    "2026-11-21T00:00:00+00:00")
+
+    TypeAdapter(Report).validate_python(data, strict=True)
+    assert data["schema_version"] == report.SCHEMA_VERSION
+    assert data["summary_statements"] == [
+        {"text": "Pgvector is the faster of the two on this benchmark [c1].", "claims": ["c1"]}]
+    assert [s["claims"] for s in data["sections"][0]["statements"]] == [["c2", "c1"], []]
+    assert [(c["id"], c["number"]) for c in data["cited_claims"]] == [("c1", 1), ("c2", 2)]
+    assert data["cited_claims"][0]["evidence"][0]["passage_id"] == f'{a["id"]}:p1'
+    assert [(s["id"], s["origin"], s["claims"]) for s in data["sources"]] == [
+        (a["id"], "host", ["c1"]), (mirror["id"], "local", ["c1"]), (b["id"], "host", ["c2"])]
+    assert "number" not in run.ledger["claims"][0]
+
+    # The Markdown is a function of report.json alone, after a round trip through JSON.
+    assert report.to_markdown(json.loads(json.dumps(data))) == markdown
+    assert "on this hardware [^2][^1]." in markdown
+    assert (f"- {a['id']}: [Pgvector notes](https://example.com/a) "
+            "(text supplied by the host agent; cited by 1 claim)") in markdown
+    assert (f"- {mirror['id']}: Mirror (local file; cited by 1 claim; "
+            f"near-duplicate of {a['id']})") in markdown
+    assert f"[^1]: *supported* · “{quote}” — [Pgvector notes](https://example.com/a) · " in markdown
 
 
 # ── sources ──────────────────────────────────────────────────────────────────
