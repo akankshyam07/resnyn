@@ -512,6 +512,11 @@ class Run:
             raise RunError(f"run {self.id} is {self.manifest['status']}; start a new run")
 
 
+def count_runs() -> int:
+    """How many runs the runs directory holds."""
+    return sum(1 for path in runs_dir().iterdir() if (path / "manifest.json").exists())
+
+
 def list_runs(limit: int = 20) -> list[dict[str, Any]]:
     """Most recent runs first, with their question and status."""
     out = []

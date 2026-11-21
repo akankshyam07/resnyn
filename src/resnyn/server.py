@@ -78,7 +78,7 @@ def doctor() -> DoctorResult:
     """
     Validate the current configuration and report what is working.
 
-    Checks optional search API keys, memory, the output directory, the fetch cache, and
+    Checks optional search API keys, memory, the output and run directories, the fetch cache, and
     which optional extras are installed. resnyn makes no model calls, so there are no model checks.
     Returns a per-check status, the installed extras, and a top-level 'ready' flag.
 
@@ -91,10 +91,11 @@ def doctor() -> DoctorResult:
                 "memory":            "ok — N past runs found"
                                      | "skipped — install resnyn[memory]" | "error: <reason>",
                 "output_dir":        "ok — <path>" | "error: <reason>",
+                "runs_dir":          "ok — <path> (N run[s])" | "error: <reason>",
                 "fetch_cache":       "ok — <path> (N pages[, offline])" | "error: <reason>",
             },
-            "extras": {"search": bool, "video": bool, "docx": bool,
-                       "notion": bool, "diagrams": bool, "memory": bool},
+            "extras": {"search": bool, "video": bool, "docx": bool, "notion": bool,
+                       "diagrams": bool, "memory": bool, "pdf": bool, "extract": bool},
             "ready": bool,              # True only if all non-skipped checks pass
         }
     """
@@ -124,6 +125,13 @@ def doctor() -> DoctorResult:
         checks["output_dir"] = f"ok — {out_dir}"
     except Exception as exc:
         checks["output_dir"] = f"error: {exc}"
+
+    # ── Run directory ────────────────────────────────────────────────────────
+    try:
+        runs = store.count_runs()
+        checks["runs_dir"] = f"ok — {store.runs_dir()} ({runs} run{'s' if runs != 1 else ''})"
+    except OSError as exc:
+        checks["runs_dir"] = f"error: {exc}"
 
     # ── Fetch cache ──────────────────────────────────────────────────────────
     try:
@@ -212,7 +220,7 @@ def start_run(
 
     Args:
         question:    The research question, in the user's words.
-        playbook:    iterative | fact_check | literature_review | compare.
+        playbook:    iterative | survey | fact_check | literature_review | compare.
         constraints: The user's hard requirements, e.g. ["published after 2024",
                      "peer-reviewed only", "EU market"]. Checked when judging claims.
 
@@ -239,7 +247,7 @@ def get_playbook(name: str = "iterative") -> str:
     Return a playbook's instructions (same text as the MCP prompt of that name).
 
     Args:
-        name: iterative | fact_check | literature_review | compare.
+        name: iterative | survey | fact_check | literature_review | compare.
     """
     try:
         return playbook_text(name)

@@ -14,9 +14,10 @@ the agent's own plan, and resnyn adds nothing to your bill.
 - Website: <https://akankshyam07.github.io/resnyn/>
 - Plan: [ROADMAP.md](ROADMAP.md)
 
-> **Status: phase 2 core is in.** Research runs, the evidence ledger, quote checking,
-> free scholarly search (OpenAlex, arXiv, Crossref, Semantic Scholar), keyless fetch and
-> local files work today. Offline replay and evaluation are still to come; see
+> **Status: phases 2 and 3 are in.** Research runs, the evidence ledger, quote checking,
+> free scholarly search (OpenAlex, arXiv, Crossref, Semantic Scholar), keyless fetch,
+> local files, five playbooks, a Claude Code skill and a Codex `AGENTS.md` snippet work
+> today. The CLI, run replay and evaluation are still to come; see
 > [ROADMAP.md](ROADMAP.md). Don't add model-provider keys back.
 
 ---
@@ -83,14 +84,23 @@ Your agent drives a **run**; resnyn stores everything about it and checks the ev
 | `get_run` / `list_runs` | compact run state (for resuming after context compaction) / recent runs |
 | `finish_run` | renders `report.md` + `report.json` with quoted footnotes, quality stats and warnings |
 | `get_playbook` | playbook text, for clients without MCP prompt support |
-| `doctor`, `get_research_history` | config check; v0.1 memory history |
+| `doctor`, `get_research_history` | config check (keys, extras, run directory, fetch cache); v0.1 memory history |
 
 Every tool declares an MCP `outputSchema` (field names, types, nullable fields, the verdict
 enum), so clients that read `structuredContent` get typed results. The same fields are
 listed in each tool's description for hosts that only show the model the description.
 
-Playbooks (`iterative`, `fact_check`, `literature_review`, `compare`) are also MCP
-prompts, so in Claude Code they appear as `/resnyn:iterative` and so on.
+Playbooks (`iterative`, `survey`, `fact_check`, `literature_review`, `compare`) are also
+MCP prompts, so in Claude Code they appear as `/resnyn:iterative` and so on.
+
+To have the agent reach for resnyn without being told, give it the host guide. Both
+are short pointers to the playbooks, and a test keeps the tool names in them in step with
+the server:
+
+- **Claude Code:** copy [`skills/resnyn-research/`](skills/resnyn-research/SKILL.md) into
+  `~/.claude/skills/` (or a project's `.claude/skills/`).
+- **Codex:** paste [`skills/codex-AGENTS.md`](skills/codex-AGENTS.md) into your project's
+  `AGENTS.md` (or `~/.codex/AGENTS.md`).
 
 Each run lives in `~/.resnyn/runs/<run_id>/` (set `RESNYN_RUNS_DIR` to move it):
 `manifest.json`, an append-only `trace.jsonl` of every tool call, `ledger.json`, the
@@ -133,7 +143,7 @@ to evaluate changes. The full audit is in
 | 0 | Honest baseline: audit, this README, new site, model keys removed |
 | 1 | Remove server-side models, `src/` layout, light core with optional extras *(done)* |
 | 2 | Run directories, evidence ledger, quote checks, free sources *(core done)*, offline replay |
-| 3 | Playbooks as MCP prompts, a Claude Code skill and Codex `AGENTS.md` guidance |
+| 3 | Playbooks as MCP prompts, a Claude Code skill and Codex `AGENTS.md` guidance *(done)* |
 | 4 | Claim-linked reports (MD / JSON core, DOCX / Notion extras), `resnyn` CLI |
 | 5 | Evaluation through headless Claude Code / Codex, metrics from ledgers |
 | 6 | Optional: memory as a corpus of past evidence |
@@ -202,6 +212,7 @@ src/resnyn/
 tests/           pytest suite
 docs/            GitHub Pages site
 guides/          setup, development, troubleshooting, agent notes
+skills/          Claude Code skill and Codex AGENTS.md snippet for agents using resnyn
 ```
 
 To contribute, pick an item from [ROADMAP.md](ROADMAP.md), open an issue describing

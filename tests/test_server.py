@@ -30,11 +30,12 @@ def test_doctor_reports_no_model_checks(tmp_path):
 
     assert set(result) == {"checks", "extras", "ready"}
     assert set(result["checks"]) == {"tavily", "firecrawl", "youtube", "memory", "output_dir",
-                                     "fetch_cache"}
+                                     "runs_dir", "fetch_cache"}
     assert set(result["extras"]) == {"search", "video", "docx", "notion", "diagrams", "memory",
                                   "pdf", "extract"}
     assert result["checks"]["tavily"].startswith("skipped")
     assert result["checks"]["memory"] == "ok — 2 past runs found"
+    assert result["checks"]["runs_dir"].endswith("(0 runs)")
     assert result["ready"] is True
 
 
@@ -77,3 +78,55 @@ async def test_every_tool_declares_a_typed_output_schema():
         assert set(shape["required"]) == set(shape["properties"]), name
     assert schemas["record_verdict"]["properties"]["verdict"]["anyOf"][0]["enum"] == [
         "supported", "partial", "unsupported"]
+
+
+HOST_GUIDES = ("skills/resnyn-research/SKILL.md", "skills/codex-AGENTS.md")
+
+
+async def test_host_guides_name_only_real_tools_and_every_playbook():
+    """The Claude Code skill and the Codex snippet can't drift from the tool surface."""
+    import re
+    from pathlib import Path
+
+    from fastmcp import Client
+
+    from resnyn import server
+    from resnyn.runs.playbooks import PLAYBOOKS
+
+    async with Client(server.mcp) as client:
+        tools = {t.name for t in await client.list_tools()}
+        prompts = {p.name for p in await client.list_prompts()}
+    assert prompts == set(PLAYBOOKS)
+
+    allowed = tools | set(PLAYBOOKS) | {"resnyn", "run_id", "constraints", "resnyn_mcp"}
+    for guide in HOST_GUIDES:
+        text = Path(guide).read_text(encoding="utf-8")
+        named = {n.replace("-", "_") for n in re.findall(r"`([a-z][a-z_-]+)`", text)}
+        assert named <= allowed, f"{guide} names unknown tools: {named - allowed}"
+        assert set(PLAYBOOKS) <= named, guide
+        assert {"start_run", "add_claim", "record_verdict", "finish_run"} <= named, guide
+
+
+def test_skill_frontmatter_is_loadable():
+    """Claude Code needs a name matching the folder and a description to trigger on."""
+    from pathlib import Path
+
+    head = Path(HOST_GUIDES[0]).read_text(encoding="utf-8").split("---")[1]
+    fields = dict(line.split(": ", 1) for line in head.strip().splitlines())
+    assert fields["name"] == "resnyn-research"
+    assert 50 < len(fields["description"]) <= 1024
+
+
+async def test_survey_playbook_is_served_with_the_protocol(tmp_path):
+    from fastmcp import Client
+
+    from resnyn import server
+    from tests.conftest import call
+
+    async with Client(server.mcp) as client:
+        started = await call(client, "start_run", {"question": "What vector DBs exist?",
+                                                   "playbook": "survey"})
+        prompt = await client.get_prompt("survey", {"question": "What vector DBs exist?"})
+    assert "breadth-first survey" in started["playbook"]
+    assert "check_sufficiency" in started["playbook"]
+    assert 'playbook="survey"' in prompt.messages[0].content.text

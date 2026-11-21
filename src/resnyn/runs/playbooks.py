@@ -64,6 +64,26 @@ Loop until check_sufficiency is ready or progress stalls:
 Stop when every section is ready, or when the remaining gaps are recorded as open
 questions. Do not keep searching for sources that don't exist.
 """,
+    "survey": """\
+# Playbook: breadth-first survey
+
+For mapping a space before going deep ("what exists for X", "who is working on Y",
+"what are the approaches to Z"). Coverage matters more than depth.
+
+1. First pass, before the outline: run 5-8 broad queries across different source types
+   (papers, official docs, vendor pages, independent write-ups) and fetch the best one
+   or two results for each. Note the categories the sources themselves use.
+2. Outline from what you found: one section per category or approach, plus one for
+   things that fit nowhere. Set the outline only now, and revise it if a category splits.
+3. Per section, aim for 2-3 claims saying what the item is, who makes or studies it and
+   how it differs from its neighbours. One good source per item is enough; do not chase
+   corroboration for descriptive facts, but say when an item rests on its own marketing.
+4. Before stopping, search once for what you may have missed ("alternatives to",
+   "comparison", "survey of"). Record categories you found but could not source as open
+   questions.
+5. Report: a map of the space (a table of items by category works well), then where a
+   deeper run with another playbook would pay off.
+""",
     "fact_check": """\
 # Playbook: fact check
 

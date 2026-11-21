@@ -230,13 +230,18 @@ Each phase ends with a working, tested project and a changelog entry.
   the client tests validate every result against it. Tools that return a list are wrapped
   as `{"result": [...]}` in `structuredContent`, since MCP requires an object there.
 
-### Phase 3: Playbooks and host integration
-- Playbooks as MCP prompts: `iterative` (today's loop, rewritten as instructions),
-  `survey`, `fact_check`, `literature_review`, `compare`.
-- Ship a Claude Code skill and an `AGENTS.md` snippet for Codex that point at the
-  playbooks and the tool-call protocol.
-- `resnyn doctor` checks the server, run directory, cache and optional extras, with no
-  model checks because there are no models.
+### Phase 3: Playbooks and host integration *(done)*
+- [x] Playbooks as MCP prompts: `iterative` (today's loop, rewritten as instructions),
+  `survey` (breadth-first: search wide first, then outline from the categories found),
+  `fact_check`, `literature_review`, `compare`.
+- [x] A Claude Code skill (`skills/resnyn-research/SKILL.md`) and an `AGENTS.md` snippet
+  for Codex (`skills/codex-AGENTS.md`). Both are thin: they say when to use resnyn, how
+  to pick a playbook and the rules that hold for all of them, and defer to the playbook
+  text `start_run` returns, so there is one copy of the protocol. A test fails if either
+  names a tool or playbook the server doesn't have.
+- [x] The `doctor` tool checks the run directory, cache, optional keys and extras, with
+  no model checks because there are no models. The `resnyn doctor` command is the
+  phase 4 CLI item.
 
 ### Phase 4: Reports and CLI
 - Report schema built around claims and passages; Markdown and JSON in core, DOCX /
