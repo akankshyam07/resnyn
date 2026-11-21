@@ -1,0 +1,201 @@
+"""The `resnyn` command: read run directories without an MCP client.
+
+    resnyn inspect [run_id]     list runs, or show one run's sources, claims and trace
+    resnyn render <run_id>      rebuild a finished run's report (stdout or --output)
+    resnyn doctor               the doctor tool's checks, exit status 1 if not ready
+
+Read-only: nothing here changes a run or appends to its trace. Like the server, it makes
+no model calls.
+"""
+
+import argparse
+import json
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+from resnyn.agent.sanitize import sanitize_title
+from resnyn.runs import report, store
+from resnyn.runs.store import Run, RunError
+
+# Source titles, URLs and quotes are third-party text; printed raw, an escape sequence in
+# one could rewrite the terminal. C0/C1 controls (incl. ESC, newlines) become spaces.
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]+")
+
+
+def _plain(text: Any, limit: int = 0) -> str:
+    """Third-party text made safe for one terminal line, optionally shortened."""
+    flat = " ".join(_CONTROL.sub(" ", sanitize_title(str(text or ""))).split())
+    return flat if not limit or len(flat) <= limit else flat[: limit - 1] + "…"
+
+
+def trace_summary(run: Run) -> dict[str, Any]:
+    """Tool-call counts and total tool time from a run's trace.jsonl."""
+    calls: Counter[str] = Counter()
+    total_ms = 0
+    try:
+        lines = (run.path / "trace.jsonl").read_text("utf-8").splitlines()
+    except OSError:
+        lines = []
+    for line in lines:
+        try:
+            entry = json.loads(line)
+            calls[entry["tool"]] += 1
+            total_ms += int(entry.get("ms") or 0)
+        except (ValueError, KeyError, TypeError):
+            continue  # a torn last line from a crashed run shouldn't hide the rest
+    return {"calls": sum(calls.values()), "ms": total_ms, "by_tool": dict(calls.most_common())}
+
+
+def _list_runs(limit: int, as_json: bool) -> int:
+    """Print recent runs, newest first."""
+    runs = store.list_runs(limit)
+    if as_json:
+        print(json.dumps(runs, indent=2, ensure_ascii=False))
+    elif not runs:
+        print(f"no runs in {store.runs_dir()}")
+    else:
+        for r in runs:
+            print(f"{r['run_id']}  [{r['status']}]  {_plain(r['question'], 70)}")
+    return 0
+
+
+def _inspect(run: Run, verdict: str, as_json: bool) -> int:
+    """Print one run: manifest, sources, outline readiness, claims, open questions, trace."""
+    manifest, ledger, stats = run.manifest, run.ledger, run.stats()
+    sufficiency, trace = run.sufficiency(), trace_summary(run)
+    claims = [c for c in ledger["claims"]
+              if not verdict or (c["verdict"] or "unjudged") == verdict]
+    if as_json:
+        print(json.dumps({"manifest": manifest, "stats": stats, "sufficiency": sufficiency,
+                          "trace": trace, "documents": ledger["documents"], "claims": claims,
+                          "open_questions": ledger["open_questions"]},
+                         indent=2, ensure_ascii=False))
+        return 0
+
+    print(f"Run {run.id}  [{manifest['status']}]")
+    print(f"Question: {_plain(manifest['question'])}")
+    print(f"Playbook: {manifest['playbook']} · created {manifest['created_at']}"
+          + (f" · finished {manifest['finished_at']}" if manifest.get("finished_at") else ""))
+    if manifest.get("constraints"):
+        print(f"Constraints: {_plain('; '.join(manifest['constraints']))}")
+    print(f"Directory: {run.path}")
+
+    cited = {e["doc_id"] for c in ledger["claims"] for e in c["evidence"]}
+    print(f"\nSources ({stats['documents']}; {stats['uncited_documents']} uncited, "
+          f"{stats['domains']} domains)")
+    for d in ledger["documents"]:
+        flags = ("" if d["id"] in cited else "  [uncited]") + (
+            f"  [near-duplicate of {d['near_duplicate_of']}]" if d.get("near_duplicate_of") else "")
+        print(f"  {d['id']:<4} {d.get('origin', ''):<6} {_plain(d['title'], 60)} — "
+              f"{_plain(d['url'], 80)}{flags}")
+
+    if sufficiency["sections"]:
+        print("\nOutline")
+        for s in sufficiency["sections"]:
+            state = "ready" if s["ready"] else "missing: " + ", ".join(s["missing"])
+            print(f"  {s['id']:<4} {_plain(s['heading'], 50)} — {s['supported_claims']}/"
+                  f"{s['claims']} supported, {s['independent_sources']} sources ({state})")
+
+    rate = stats["support_rate"]
+    print(f"\nClaims ({stats['claims']}: {stats['claims_supported']} supported, "
+          f"{stats['claims_partial']} partial, {stats['claims_unsupported']} unsupported, "
+          f"{stats['claims_unjudged']} unjudged; support rate "
+          f"{'n/a' if rate is None else format(rate, '.0%')}; "
+          f"{stats['claims_single_source']} single-source)"
+          + (f" — showing {verdict}" if verdict else ""))
+    for c in claims:
+        docs = ",".join(sorted({e["doc_id"] for e in c["evidence"]}))
+        print(f"  {c['id']:<4} {c['verdict'] or 'unjudged':<11} {c.get('section') or '-':<4} "
+              f"{docs:<8} {_plain(c['text'], 100)}")
+        if c.get("verdict_note"):
+            print(f"       note: {_plain(c['verdict_note'], 100)}")
+
+    if ledger["open_questions"]:
+        print("\nOpen questions")
+        for q in ledger["open_questions"]:
+            reason = f" — {_plain(q['reason'], 80)}" if q["reason"] else ""
+            print(f"  {q['id']:<4} {_plain(q['question'], 100)}{reason}")
+
+    tools = ", ".join(f"{tool} {n}" for tool, n in trace["by_tool"].items())
+    print(f"\nTrace: {trace['calls']} tool calls, {trace['ms'] / 1000:.1f} s in tools"
+          + (f" ({tools})" if tools else ""))
+    return 0
+
+
+def _render(run: Run, fmt: str, output: str) -> int:
+    """Rebuild a finished run's report and print it, or write it to `output`."""
+    markdown, data = report.rerender(run)
+    text = markdown if fmt == "md" else json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+    if not output:
+        sys.stdout.write(text)
+        return 0
+    target = Path(output).expanduser().resolve()
+    if target.is_relative_to(run.path.resolve()):
+        raise RunError("finished runs are immutable; choose an --output outside the run directory")
+    target.write_text(text, encoding="utf-8")
+    for warning in data["warnings"]:
+        print(f"warning: {_plain(warning)}", file=sys.stderr)
+    print(target)
+    return 0
+
+
+def _doctor(as_json: bool) -> int:
+    """Print the doctor tool's checks; exit status 1 when something is broken."""
+    from resnyn.server import doctor  # imported here so inspect/render don't load FastMCP
+
+    result = doctor()
+    if as_json:
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+    else:
+        for name, status in result["checks"].items():
+            print(f"{name:<12} {status}")
+        installed = [name for name, ok in result["extras"].items() if ok]
+        print(f"{'extras':<12} {', '.join(installed) or 'none'}")
+        print("ready" if result["ready"] else "not ready")
+    return 0 if result["ready"] else 1
+
+
+def _parser() -> argparse.ArgumentParser:
+    """Argument parser for the resnyn command."""
+    parser = argparse.ArgumentParser(
+        prog="resnyn", description="Inspect resnyn research runs. The MCP server is resnyn-mcp.")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    inspect = commands.add_parser("inspect", help="list runs, or show one run")
+    inspect.add_argument("run_id", nargs="?", help="omit to list recent runs")
+    inspect.add_argument("--verdict", default="",
+                         choices=[*store.VERDICTS, "unjudged"], help="show only these claims")
+    inspect.add_argument("--limit", type=int, default=20, help="runs to list (default 20)")
+    inspect.add_argument("--json", action="store_true", help="machine-readable output")
+
+    render = commands.add_parser("render", help="rebuild a finished run's report")
+    render.add_argument("run_id")
+    render.add_argument("--format", choices=["md", "json"], default="md")
+    render.add_argument("-o", "--output", default="", help="write here instead of stdout")
+
+    doctor = commands.add_parser("doctor", help="check configuration")
+    doctor.add_argument("--json", action="store_true", help="machine-readable output")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Entry point of the `resnyn` command; returns the process exit status."""
+    args = _parser().parse_args(argv)
+    try:
+        if args.command == "doctor":
+            return _doctor(args.json)
+        if args.command == "render":
+            return _render(Run.open(args.run_id), args.format, args.output)
+        if not args.run_id:
+            return _list_runs(max(1, min(args.limit, 200)), args.json)
+        return _inspect(Run.open(args.run_id), args.verdict, args.json)
+    except (RunError, OSError) as exc:
+        print(f"resnyn: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

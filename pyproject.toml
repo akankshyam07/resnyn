@@ -41,6 +41,7 @@ dev = [
 
 [project.scripts]
 resnyn-mcp = "resnyn.server:main"
+resnyn = "resnyn.cli:main"
 
 [tool.setuptools.dynamic]
 version = {attr = "resnyn.__version__"}

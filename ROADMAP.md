@@ -244,11 +244,23 @@ Each phase ends with a working, tested project and a changelog entry.
   phase 4 CLI item.
 
 ### Phase 4: Reports and CLI
-- Report schema built around claims and passages; Markdown and JSON in core, DOCX /
+- [x] CLI, first slice: `resnyn inspect` (list runs; one run's sources, outline
+  readiness, claims by verdict, open questions and tool-call trace summary), `resnyn
+  render` (rebuild a finished run's report as Markdown or JSON, to stdout or a file
+  outside the run) and `resnyn doctor`. All three are read-only and print third-party
+  text with control characters removed. Motivation: a reviewer has to be able to check
+  a run without an MCP client; a survey of research agents (arXiv 2608.05179) found
+  only 38% release execution traces and names reviewer verification as the bottleneck.
+- [ ] `resnyn replay <run>`: re-drive a run's trace against the fetch cache offline and
+  report where the rebuilt ledger differs. Needs the trace to keep full arguments for
+  `add_source` (it stores only a character count today).
+- [ ] Report schema built around claims and passages; Markdown and JSON in core, DOCX /
   PDF / Notion as extras.
-- Report profiles for research outputs; the old product templates (PRD, architecture,
+- [ ] `finish_run` warnings per sentence, not per paragraph: uncited sentences and
+  sections resting on one source (the two error types in arXiv 2608.24306 that can be
+  detected without a model).
+- [ ] Report profiles for research outputs; the old product templates (PRD, architecture,
   security, frontend spec, feature ticket) move to an optional `legacy` profile set.
-- CLI: `resnyn inspect`, `resnyn replay`, `resnyn render`, `resnyn doctor`.
 
 ### Phase 5: Evaluation
 - Task-set format (JSONL: question, optional reference answer, optional gold sources).
@@ -256,7 +268,11 @@ Each phase ends with a working, tested project and a changelog entry.
   resnyn, so evaluation uses your existing agent plan, not separate API keys.
 - Metrics from ledgers: quote validity, verdict-supported rate, unsupported-claim rate,
   gold-source recall, source diversity, tool calls, wall-clock. Answer accuracy where a
-  reference answer exists.
+  reference answer exists. Also: the `partial` rate on its own (DeepWeb-Bench, arXiv
+  2605.21482: over 70% of frontier-model errors are derivation and calibration, not
+  retrieval), and cited sources split by `origin`, since only `fetch`ed URLs were
+  resolved by resnyn itself (arXiv 2604.03173: 3-13% of URLs cited by deep research
+  agents are hallucinated).
 - Compare playbooks, and hosts, side by side; a Markdown summary for PRs.
 - A small offline smoke set in CI using recorded traces (no network, no agent).
 

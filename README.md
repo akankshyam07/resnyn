@@ -136,6 +136,21 @@ truncated evidence to a few hundred characters, depended on paid sources, and ha
 to evaluate changes. The full audit is in
 [ROADMAP.md](ROADMAP.md#2-why-it-feels-out-of-date).
 
+### Reading runs from the terminal
+
+Installing the package also puts a read-only `resnyn` command on your PATH, so a run can
+be checked without an MCP client:
+
+```bash
+resnyn inspect                       # recent runs, newest first
+resnyn inspect <run_id>              # sources, outline readiness, claims, open questions, trace summary
+resnyn inspect <run_id> --verdict partial   # only claims with that verdict (or: unjudged)
+resnyn render <run_id> -o report.md  # rebuild a finished run's report (--format json for the data)
+resnyn doctor                        # same checks as the doctor tool; exit status 1 if not ready
+```
+
+`inspect` and `doctor` take `--json`. None of these change a run or its trace.
+
 ## Roadmap at a glance
 
 | Phase | Goal |
@@ -144,7 +159,7 @@ to evaluate changes. The full audit is in
 | 1 | Remove server-side models, `src/` layout, light core with optional extras *(done)* |
 | 2 | Run directories, evidence ledger, quote checks, free sources *(core done)*, offline replay |
 | 3 | Playbooks as MCP prompts, a Claude Code skill and Codex `AGENTS.md` guidance *(done)* |
-| 4 | Claim-linked reports (MD / JSON core, DOCX / Notion extras), `resnyn` CLI |
+| 4 | `resnyn` CLI (`inspect`, `render`, `doctor` *done*; `replay` next), claim-linked reports (MD / JSON core, DOCX / Notion extras) |
 | 5 | Evaluation through headless Claude Code / Codex, metrics from ledgers |
 | 6 | Optional: memory as a corpus of past evidence |
 
@@ -202,6 +217,7 @@ Current layout:
 ```
 src/resnyn/
   server.py      MCP tools; main() runs the server (resnyn-mcp, python -m resnyn)
+  cli.py         the read-only `resnyn` command: inspect, render, doctor
   config.py      env loading (no model keys)
   runs/          run directories, evidence ledger, quote checks, report renderer, playbooks
   sources/       keyless fetch (HTML / PDF) with a content-addressed cache, local files, scholarly search (arXiv, OpenAlex, Crossref, Semantic Scholar)

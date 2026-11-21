@@ -6,6 +6,7 @@ finds (unknown claim ids, citing claims judged unsupported, uncited paragraphs) 
 of hiding them.
 """
 
+import json
 import re
 from typing import Any
 
@@ -19,6 +20,41 @@ def render(run: Run, title: str, sections: list[dict[str, str]], summary: str) -
     run._require_open()
     if not sections:
         raise RunError("finish_run needs at least one section")
+    finished_at = _now()
+    markdown, report = compose(run, title, sections, summary, finished_at)
+    report_md = run.path / "report.md"
+    report_md.write_text(markdown, encoding="utf-8")
+    with run.lock:
+        run.manifest["status"] = "finished"
+        run.manifest["finished_at"] = finished_at
+        run.save()
+    _write_json_atomic(run.path / "report.json", report)
+    return {
+        "report_md": str(report_md),
+        "report_json": str(run.path / "report.json"),
+        "stats": report["stats"],
+        "warnings": report["warnings"],
+    }
+
+
+def rerender(run: Run) -> tuple[str, dict[str, Any]]:
+    """Rebuild a finished run's report from the title, summary and sections it was given.
+
+    Writes nothing: finished runs are immutable, so the caller decides where the output
+    goes. Useful after the renderer changes, or to get the report without the run directory.
+    """
+    try:
+        stored = json.loads((run.path / "report.json").read_text("utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise RunError(f"run {run.id} has no readable report.json; was finish_run called?") from exc
+    return compose(run, stored.get("title", ""), stored.get("sections", []),
+                   stored.get("summary", ""), run.manifest.get("finished_at") or _now())
+
+
+def compose(
+    run: Run, title: str, sections: list[dict[str, str]], summary: str, stamp: str
+) -> tuple[str, dict[str, Any]]:
+    """Build the report Markdown and the report.json content for `run`, without writing."""
     claims = {c["id"]: c for c in run.ledger["claims"]}
     footnotes: dict[str, int] = {}
     warnings: list[str] = []
@@ -60,7 +96,7 @@ def render(run: Run, title: str, sections: list[dict[str, str]], summary: str) -
     lines.append(f"**Question:** {manifest['question']}  ")
     if manifest.get("constraints"):
         lines.append(f"**Constraints:** {'; '.join(manifest['constraints'])}  ")
-    lines.append(f"**Run:** `{run.id}` · {_now()}")
+    lines.append(f"**Run:** `{run.id}` · {stamp}")
     lines.append("")
     if summary_md:
         lines += [summary_md, ""]
@@ -82,12 +118,6 @@ def render(run: Run, title: str, sections: list[dict[str, str]], summary: str) -
         lines.append(f"[^{number}]: {_footnote(run, claims[claim_id])}")
     lines.append("")
 
-    report_md = run.path / "report.md"
-    report_md.write_text("\n".join(lines), encoding="utf-8")
-    with run.lock:
-        manifest["status"] = "finished"
-        manifest["finished_at"] = _now()
-        run.save()
     report = {
         "run_id": run.id,
         "title": title,
@@ -101,13 +131,7 @@ def render(run: Run, title: str, sections: list[dict[str, str]], summary: str) -
         "stats": stats,
         "warnings": list(dict.fromkeys(warnings)),
     }
-    _write_json_atomic(run.path / "report.json", report)
-    return {
-        "report_md": str(report_md),
-        "report_json": str(run.path / "report.json"),
-        "stats": stats,
-        "warnings": report["warnings"],
-    }
+    return "\n".join(lines), report
 
 
 def _is_prose(paragraph: str) -> bool:

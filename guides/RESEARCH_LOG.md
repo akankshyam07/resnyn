@@ -2,6 +2,60 @@
 
 Findings from the scheduled research passes that steer resnyn's roadmap. Newest first.
 
+## 2026-11-21
+
+All four papers verified from their arXiv abstract pages. No MCP specification revision
+after 2026-07-28 was found.
+
+### Detecting and Correcting Reference Hallucinations in Commercial LLMs and Deep Research Agents
+<https://arxiv.org/abs/2604.03173> (Apr 2026, verified from abstract)
+
+- Finding: across 10 models and agents, 3-13% of cited URLs are hallucinated (no Wayback
+  Machine record) and 5-18% do not resolve; deep research agents cite more and
+  hallucinate at higher rates. Giving the model a liveness checker cuts non-resolving
+  citations to under 1%.
+- Implication: resnyn's read-before-cite rule already excludes this failure for
+  `fetch`ed sources, because a claim can only quote a stored document. It does not hold
+  for `add_source`, where the host supplies both URL and text. The report and the eval
+  metrics should split cited documents by `origin` (fetched by resnyn vs. supplied by
+  the host) so a reader can see which URLs resnyn itself resolved.
+- Roadmap: added to the phase 5 metric list (cited sources by origin).
+
+### DeepWeb-Bench: A Deep Research Benchmark Demanding Massive Cross-Source Evidence and Long-Horizon Derivation
+<https://arxiv.org/abs/2605.21482> (May 2026, work in progress, verified from abstract)
+
+- Finding: over nine frontier models, retrieval failures are only 12-14% of errors;
+  derivation and calibration failures are over 70%. Strong models fail by incomplete
+  derivation, weak ones by hallucinated precision.
+- Implication: most errors happen after the evidence is found, in the step from quotes
+  to a conclusion. That is the `partial` verdict ("needs an inference") in resnyn's
+  ledger. Metrics should report the partial rate on its own instead of folding it into
+  "not supported", and `inspect` should make partial claims easy to find.
+- Roadmap: sharpens phase 5 metrics (partial rate reported separately); `resnyn
+  inspect` lists claims by verdict.
+
+### Autonomous Research Agents: A Survey of AI Scientists and the Verification Gap
+<https://arxiv.org/abs/2608.05179> (Jun 2026 per the abstract page, verified from abstract)
+
+- Finding: of 24 runnable research-agent systems, 83% release code but only 38% release
+  seeds or execution traces; the authors argue the bottleneck is whether a reviewer can
+  verify agent-produced claims, not whether the agent can finish the task.
+- Implication: the run directory (trace, ledger, full source text) is the product. A
+  reviewer needs to read it without an MCP client, which is the case for the phase 4
+  CLI (`resnyn inspect`, `resnyn render`).
+- Roadmap: no new item; supports doing the CLI before more report formats.
+
+### ElementCheck: Complexity-Aware Long-Form Text Factuality Evaluation via Sentence Elements
+<https://arxiv.org/abs/2608.26118> (EMNLP 2026 Findings, verified from abstract)
+
+- Finding: decompose-retrieve-verify is noisy because of claim decomposition and a fixed
+  verification granularity; verifying simple sentences whole and refining only complex
+  ones works better. The abstract gives no headline numbers.
+- Implication: resnyn leaves decomposition to the host ("one atomic claim"), which is
+  where this noise would enter. Nothing deterministic to add; the playbooks could say
+  that a simple sentence may stay one claim.
+- Roadmap: none.
+
 ## 2026-11-20
 
 Verified means the abstract or official page was read; anything taken from a search
