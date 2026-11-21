@@ -55,3 +55,25 @@ def test_server_runs_without_chromadb(tmp_path):
     assert result["extras"]["memory"] is False
     assert result["ready"] is True
     assert history == []
+
+
+async def test_every_tool_declares_a_typed_output_schema():
+    """Hosts get field names and types for each result, not a bare 'object'."""
+    from fastmcp import Client
+
+    from resnyn import server
+
+    async with Client(server.mcp) as client:
+        schemas = {t.name: t.outputSchema for t in await client.list_tools()}
+
+    for name, schema in schemas.items():
+        result = schema["properties"]["result"] if schema.get("x-fastmcp-wrap-result") else schema
+        if name == "get_playbook":
+            assert result == {"type": "string"}
+            continue
+        shape = result["items"] if result["type"] == "array" else result
+        shape = schema.get("$defs", {}).get(shape.get("$ref", "").rsplit("/", 1)[-1], shape)
+        assert shape.get("properties"), f"{name} has an untyped result"
+        assert set(shape["required"]) == set(shape["properties"]), name
+    assert schemas["record_verdict"]["properties"]["verdict"]["anyOf"][0]["enum"] == [
+        "supported", "partial", "unsupported"]

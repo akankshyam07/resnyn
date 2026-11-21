@@ -224,8 +224,11 @@ Each phase ends with a working, tested project and a changelog entry.
   cached pages and the search tools refuse to run (BrowseComp-Plus-style frozen corpora
   for evaluation). Scholarly search responses are not cached yet; the `resnyn replay
   <run>` command that re-drives a trace against the cache is the phase 4 CLI item.
-- [ ] `outputSchema` on tools, with key fields repeated in descriptions (Claude Code
-  doesn't show the schema to the model).
+- [x] `outputSchema` on tools, with key fields repeated in descriptions (Claude Code
+  doesn't show the schema to the model). Result shapes are TypedDicts in
+  `runs/results.py`; FastMCP derives each tool's schema from its return annotation, and
+  the client tests validate every result against it. Tools that return a list are wrapped
+  as `{"result": [...]}` in `structuredContent`, since MCP requires an object there.
 
 ### Phase 3: Playbooks and host integration
 - Playbooks as MCP prompts: `iterative` (today's loop, rewritten as instructions),

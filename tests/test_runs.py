@@ -309,25 +309,26 @@ async def test_full_run_through_mcp_client(runs_dir):
     from fastmcp.exceptions import ToolError
 
     from resnyn.server import mcp
+    from tests.conftest import call
 
     async with Client(mcp) as client:
         prompts = {p.name for p in await client.list_prompts()}
         assert {"iterative", "fact_check", "literature_review", "compare"} <= prompts
 
-        started = (await client.call_tool("start_run", {
-            "question": "Is pgvector fast?", "playbook": "iterative"})).data
+        started = await call(client, "start_run", {
+            "question": "Is pgvector fast?", "playbook": "iterative"})
         run_id = started["run_id"]
         assert "check_sufficiency" in started["playbook"]
 
         await client.call_tool("set_outline", {"run_id": run_id, "sections": [
             {"id": "perf", "heading": "Performance"}]})
-        doc = (await client.call_tool("add_source", {
+        doc = await call(client, "add_source", {
             "run_id": run_id, "url": "https://example.com/a", "title": "notes",
-            "text": DOC_A})).data
+            "text": DOC_A})
         assert doc["doc_id"] == "d1" and "<untrusted_source" in doc["preview"]
 
-        hits = (await client.call_tool("find_passages", {
-            "run_id": run_id, "query": "HNSW recall"})).data
+        hits = await call(client, "find_passages", {
+            "run_id": run_id, "query": "HNSW recall"})
         assert hits[0]["doc_id"] == "d1"
 
         with pytest.raises(ToolError, match="not found"):
@@ -335,24 +336,28 @@ async def test_full_run_through_mcp_client(runs_dir):
                 "run_id": run_id, "claim": "x",
                 "evidence": [{"passage_id": hits[0]["id"], "quote": "never said this at all"}]})
 
-        claim = (await client.call_tool("add_claim", {
+        claim = await call(client, "add_claim", {
             "run_id": run_id, "claim": "HNSW: 4 ms at 95% recall.", "section": "perf",
             "evidence": [{"passage_id": hits[0]["id"],
-                          "quote": "HNSW queries returned in 4 ms at 95% recall"}]})).data
+                          "quote": "HNSW queries returned in 4 ms at 95% recall"}]})
         await client.call_tool("record_verdict", {
             "run_id": run_id, "claim_id": claim["id"], "verdict": "supported"})
 
-        evidence = (await client.call_tool("get_section_evidence", {
-            "run_id": run_id, "section": "perf"})).data
+        evidence = await call(client, "get_section_evidence", {
+            "run_id": run_id, "section": "perf"})
         assert evidence[0]["evidence"][0]["url"] == "https://example.com/a"
 
-        sufficiency = (await client.call_tool("check_sufficiency", {
-            "run_id": run_id, "min_claims": 1, "min_sources": 1})).data
+        sufficiency = await call(client, "check_sufficiency", {
+            "run_id": run_id, "min_claims": 1, "min_sources": 1})
         assert sufficiency["ready"] is True
 
-        done = (await client.call_tool("finish_run", {
+        state = await call(client, "get_run", {"run_id": run_id})
+        assert state["claims"][0]["verdict"] == "supported"
+        assert (await call(client, "list_runs", {}))[0]["run_id"] == run_id
+
+        done = await call(client, "finish_run", {
             "run_id": run_id, "title": "Pgvector speed",
-            "sections": [{"heading": "Performance", "body": "Fast [c1]."}]})).data
+            "sections": [{"heading": "Performance", "body": "Fast [c1]."}]})
         assert done["warnings"] == []
 
     trace = (runs_dir / run_id / "trace.jsonl").read_text().splitlines()

@@ -85,6 +85,10 @@ Your agent drives a **run**; resnyn stores everything about it and checks the ev
 | `get_playbook` | playbook text, for clients without MCP prompt support |
 | `doctor`, `get_research_history` | config check; v0.1 memory history |
 
+Every tool declares an MCP `outputSchema` (field names, types, nullable fields, the verdict
+enum), so clients that read `structuredContent` get typed results. The same fields are
+listed in each tool's description for hosts that only show the model the description.
+
 Playbooks (`iterative`, `fact_check`, `literature_review`, `compare`) are also MCP
 prompts, so in Claude Code they appear as `/resnyn:iterative` and so on.
 

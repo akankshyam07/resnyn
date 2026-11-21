@@ -116,6 +116,7 @@ async def test_fetch_tool_replays_offline(web, tmp_path, monkeypatch):
 
     from resnyn.runs import store
     from resnyn.server import mcp
+    from tests.conftest import call
 
     monkeypatch.setattr(config, "RUNS_DIR", str(tmp_path / "runs"))
     store._open_runs.clear()
@@ -125,8 +126,8 @@ async def test_fetch_tool_replays_offline(web, tmp_path, monkeypatch):
 
     async with Client(mcp) as client:
         async def fetch_in_new_run() -> tuple[dict, str]:
-            run_id = (await client.call_tool("start_run", {"question": "q"})).data["run_id"]
-            doc = (await client.call_tool("fetch", {"run_id": run_id, "url": URL})).data
+            run_id = (await call(client, "start_run", {"question": "q"}))["run_id"]
+            doc = await call(client, "fetch", {"run_id": run_id, "url": URL})
             return doc, store.Run.open(run_id).document_text(doc["doc_id"])
 
         live, live_text = await fetch_in_new_run()

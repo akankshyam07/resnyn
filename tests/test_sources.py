@@ -166,26 +166,27 @@ async def test_add_files_and_search_papers_through_mcp(folder, tmp_path, monkeyp
     from resnyn import config
     from resnyn.runs import store
     from resnyn.server import mcp
+    from tests.conftest import call
 
     monkeypatch.setattr(config, "RUNS_DIR", str(tmp_path / "runs"))
     store._open_runs.clear()
     api(httpx.Response(200, json={"message": {"items": [CROSSREF_ITEM]}}))
 
     async with Client(mcp) as client:
-        papers = (await client.call_tool("search_papers", {
-            "query": "storm", "source": "crossref"})).data
+        papers = await call(client, "search_papers", {
+            "query": "storm", "source": "crossref"})
         assert "<untrusted_source" in papers[0]["abstract"]
 
-        run_id = (await client.call_tool("start_run", {"question": "local?"})).data["run_id"]
-        result = (await client.call_tool("add_files", {
-            "run_id": run_id, "path": str(folder)})).data
+        run_id = (await call(client, "start_run", {"question": "local?"}))["run_id"]
+        result = await call(client, "add_files", {
+            "run_id": run_id, "path": str(folder)})
         assert [d["doc_id"] for d in result["added"]] == ["d1", "d2"]
         assert "<untrusted_source" in result["added"][0]["preview"]
         assert [s["reason"] for s in result["skipped"]] == ["no readable text"]
 
-        claim = (await client.call_tool("add_claim", {
+        claim = await call(client, "add_claim", {
             "run_id": run_id, "claim": "Pgvector has HNSW.",
-            "evidence": [{"doc_id": "d1", "quote": "Pgvector supports HNSW indexes"}]})).data
+            "evidence": [{"doc_id": "d1", "quote": "Pgvector supports HNSW indexes"}]})
         assert claim["id"] == "c1"
 
         with pytest.raises(ToolError, match="unsupported file type"):
