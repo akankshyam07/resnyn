@@ -2,6 +2,57 @@
 
 Findings from the scheduled research passes that steer resnyn's roadmap. Newest first.
 
+## 2026-11-21 (second pass)
+
+All three papers verified from their arXiv abstract pages. A search for the MCP
+specification again found 2026-07-28 as the latest revision. No October or November 2026
+deep-research evaluation paper turned up in two searches.
+
+### Time to REFLECT: Can We Trust LLM Judges for Evidence-based Research Agents?
+<https://arxiv.org/abs/2605.19196> (May 2026, verified from abstract)
+
+- Finding: a meta-evaluation that injects controlled, localised failures into screened
+  research-agent traces. The best judges stay under 55% overall accuracy across
+  reasoning, tool-use and report-quality failures, and do worst on evidence verification.
+- Implication: `record_verdict` is the host judging its own evidence, the task judges
+  are weakest at. The eval metrics must keep what resnyn checks deterministically (quote
+  found in source, uncited sentences, single-source sections, independent source counts)
+  apart from verdict-based rates, and label the latter as self-reported.
+- Roadmap: added to the phase 5 metric list.
+
+### Do You Need a Frontier Model as a Citation Verifier? Benchmarking Rubric LLMs for Deep-Research Source Attribution
+<https://arxiv.org/abs/2607.08700> (Jul 2026, verified from abstract)
+
+- Finding: 8 judges scored against 1,248 human-reviewed rubric decisions on source
+  relevance and factual support. Cheap judges match expensive ones on F1 (best
+  source-relevance F1 0.908), but at equal F1 they differ substantially in pass-rate
+  drift, false-positive and false-negative rate.
+- Implication: a single support rate hides directional bias. When phase 5 compares
+  hosts, report the verdict distribution (supported / partial / unsupported shares) per
+  host, not just one rate; a host that passes everything looks best otherwise.
+- Roadmap: cited in the same phase 5 note as REFLECT.
+
+### Addressable Recall Compaction for Long Context-Window Control in AI Agents
+<https://arxiv.org/abs/2607.25066> (Jul 2026, verified from abstract)
+
+- Finding: ARC keeps tool observations in an append-only, ID-addressable log and
+  replaces older ones in context with compact citations the agent can dereference.
+  99.40% exact-answer accuracy on Needle-in-a-Haystack against 88.12% for the best
+  baseline; a small gain on LongBench-v2 Hard (29.97% vs 28.25%). Small open models only.
+- Implication: this is resnyn's existing handle design (doc, passage and claim ids,
+  previews instead of full text, `get_run` after compaction). The missing piece is a
+  way to dereference one handle: there is no tool that returns a single passage or
+  claim by id, so a host that lost a passage must re-run `find_passages`.
+- Roadmap: none yet; a `get_passage(id)` read tool is a candidate if the eval runner
+  shows hosts re-searching for passages they already saw.
+
+### Not opened (unverified, from search snippets only)
+
+- ReFold (arXiv 2610.07863), REMORY (2610.11287), ContextPilot (2608.28476), Reliable
+  Context Compression (2608.06503): context compaction methods, all host-side.
+- MiroEval (2603.28407), DREAM (2602.18940), DeepHalluBench (2601.22984): deep research
+  evaluation benchmarks from early 2026.
+
 ## 2026-11-21
 
 All four papers verified from their arXiv abstract pages. No MCP specification revision

@@ -39,7 +39,8 @@ PROTOCOL = """\
    inline as [c3] or [c1, c4]. Only cite claims judged supported or partial; say
    explicitly when a point is contested or rests on one source.
 10. `finish_run(run_id, title, summary, sections=[{heading, body}])` and give the user the
-    report path, the quality line and any warnings.
+    report path, the quality line and any warnings (uncited sentences, single-source
+    sections).
 
 `get_run(run_id)` returns compact state at any time — use it after context compaction
 instead of re-fetching sources.

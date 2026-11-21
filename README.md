@@ -82,7 +82,7 @@ Your agent drives a **run**; resnyn stores everything about it and checks the ev
 | `check_sufficiency` | per section: enough supported claims from enough independent sources? |
 | `get_section_evidence` | everything needed to write one section, without re-reading sources |
 | `get_run` / `list_runs` | compact run state (for resuming after context compaction) / recent runs |
-| `finish_run` | renders `report.md` + `report.json` with quoted footnotes, quality stats and warnings |
+| `finish_run` | renders `report.md` + `report.json` with quoted footnotes, quality stats and warnings (unknown or unsupported citations, sentences that cite no claim, sections resting on one source) |
 | `get_playbook` | playbook text, for clients without MCP prompt support |
 | `doctor`, `get_research_history` | config check (keys, extras, run directory, fetch cache); v0.1 memory history |
 

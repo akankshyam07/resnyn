@@ -256,9 +256,14 @@ Each phase ends with a working, tested project and a changelog entry.
   `add_source` (it stores only a character count today).
 - [ ] Report schema built around claims and passages; Markdown and JSON in core, DOCX /
   PDF / Notion as extras.
-- [ ] `finish_run` warnings per sentence, not per paragraph: uncited sentences and
+- [x] `finish_run` warnings per sentence, not per paragraph: uncited sentences and
   sections resting on one source (the two error types in arXiv 2608.24306 that can be
-  detected without a model).
+  detected without a model). Each section, and the summary, is split into sentences;
+  those of eight words or more with no `[cN]` marker are counted and the first is quoted
+  in the warning. A section whose cited claims all trace to one independent document
+  (near-duplicates collapsed) is flagged. `report.json` stores the uncited sentences and
+  source ids per section. These stay warnings: the run is already closed when they
+  appear, so a pre-flight check before `finish_run` is the natural follow-up.
 - [ ] Report profiles for research outputs; the old product templates (PRD, architecture,
   security, frontend spec, feature ticket) move to an optional `legacy` profile set.
 
@@ -272,7 +277,12 @@ Each phase ends with a working, tested project and a changelog entry.
   2605.21482: over 70% of frontier-model errors are derivation and calibration, not
   retrieval), and cited sources split by `origin`, since only `fetch`ed URLs were
   resolved by resnyn itself (arXiv 2604.03173: 3-13% of URLs cited by deep research
-  agents are hallucinated).
+  agents are hallucinated). Report the deterministic metrics (quote validity, uncited
+  sentences, single-source sections, source counts) apart from those that rest on the
+  host's own verdicts: REFLECT (arXiv 2605.19196) finds the best LLM judges under 55%
+  accurate at spotting injected failures in research-agent traces, worst on evidence
+  verification, and arXiv 2607.08700 finds judges with equal F1 differ widely in
+  false-positive rate, so a verdict-based support rate is a self-report, not a score.
 - Compare playbooks, and hosts, side by side; a Markdown summary for PRs.
 - A small offline smoke set in CI using recorded traces (no network, no agent).
 

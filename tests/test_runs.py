@@ -213,11 +213,63 @@ def test_report_renders_footnotes_and_warnings(runs_dir):
     assert "Short answer [^1]." in md and "[c1]" not in md
     assert "unknown claim c9 cited" in result["warnings"]
     assert "c2 is cited but has no verdict" in result["warnings"]
-    assert "1 prose paragraphs cite no claims" in result["warnings"]
-    assert json.loads((run.path / "report.json").read_text())["run_id"] == run.id
+    assert ('section "Notes": 1 of 1 sentences cite no claims, e.g. '
+            '"This paragraph makes several factual statements about pricing but cites nothing…"'
+            ) in result["warnings"]
+    assert not any("single source" in w for w in result["warnings"])
+    stored = json.loads((run.path / "report.json").read_text())
+    assert stored["run_id"] == run.id
+    assert stored["sections"][0]["sources"] == [a["id"], b["id"]]
+    assert stored["sections"][1]["uncited_sentences"] == [
+        "This paragraph makes several factual statements about pricing but cites nothing at all."]
     assert run.manifest["status"] == "finished"
     with pytest.raises(RunError, match="finished"):
         run.add_open_question("late", "")
+
+
+def test_report_checks_each_sentence_and_single_source_sections(runs_dir):
+    from resnyn.runs import report
+
+    run, a, b = _run_with_docs()
+    quote = {"doc_id": a["id"], "quote": "HNSW queries returned in 4 ms at 95% recall"}
+    for text in ("HNSW hits 4 ms.", "Recall is 95%."):
+        run.record_verdict(run.add_claim(text, [quote])["id"], "supported", "")
+    body = (
+        "# Not a sentence heading that is long enough to count as one\n\n"
+        "Pgvector answers HNSW queries in four milliseconds on this hardware [c1]. "
+        "It is therefore clearly the fastest vector index anyone has ever built. "
+        "Recall stays at ninety-five percent while it does so. [c2] Short one.\n\n"
+        "```\nSELECT this code block is never counted as an uncited sentence at all.\n\n"
+        "It has a blank line inside and still is not prose either way.\n```\n\n"
+        "| a table row with quite a few words in it that cites nothing |\n"
+    )
+    _, data = report.compose(run, "T", [{"heading": "Speed", "body": body}],
+                             "Pgvector is fast, as the benchmark numbers in the notes show.", "now")
+
+    section = data["sections"][0]
+    assert section["sentences"] == 3
+    assert section["uncited_sentences"] == [
+        "It is therefore clearly the fastest vector index anyone has ever built."]
+    assert section["sources"] == [a["id"]]
+    assert f'section "Speed" rests on a single source ({a["id"]})' in data["warnings"]
+    assert any(w.startswith("summary: 1 of 1 sentences cite no claims") for w in data["warnings"])
+
+
+def test_report_single_source_ignores_near_duplicates_and_empty_bodies(runs_dir):
+    from resnyn.runs import report
+
+    run, a, _ = _run_with_docs()
+    copy = run.add_document("https://mirror.example.com/a", "Mirror", DOC_A + "\n\nReposted.", "host")
+    assert copy["near_duplicate_of"] == a["id"]
+    run.add_claim("HNSW hits 4 ms.", [
+        {"doc_id": d, "quote": "HNSW queries returned in 4 ms at 95% recall"}
+        for d in (a["id"], copy["id"])])
+    _, data = report.compose(run, "T", [
+        {"heading": "Speed", "body": "Fast [c1]."}, {"heading": "Empty", "body": ""}], "", "now")
+
+    assert f'section "Speed" rests on a single source ({a["id"]})' in data["warnings"]
+    assert data["sections"][1] == {
+        "heading": "Empty", "body": "", "sentences": 0, "uncited_sentences": [], "sources": []}
 
 
 # ── sources ──────────────────────────────────────────────────────────────────
@@ -358,7 +410,7 @@ async def test_full_run_through_mcp_client(runs_dir):
         done = await call(client, "finish_run", {
             "run_id": run_id, "title": "Pgvector speed",
             "sections": [{"heading": "Performance", "body": "Fast [c1]."}]})
-        assert done["warnings"] == []
+        assert done["warnings"] == ['section "Performance" rests on a single source (d1)']
 
     trace = (runs_dir / run_id / "trace.jsonl").read_text().splitlines()
     tools = [json.loads(line)["tool"] for line in trace]

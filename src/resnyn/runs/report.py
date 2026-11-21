@@ -2,17 +2,21 @@
 
 The host writes the prose and cites ledger claims inline as [c3]. The renderer turns
 those into numbered footnotes that quote the exact evidence, and records every problem it
-finds (unknown claim ids, citing claims judged unsupported, uncited paragraphs) instead
-of hiding them.
+finds (unknown claim ids, citing claims judged unsupported, sentences that cite nothing,
+sections resting on one source) instead of hiding them.
 """
 
 import json
 import re
 from typing import Any
 
+from resnyn.runs import text as textutil
 from resnyn.runs.store import Run, RunError, _now, _write_json_atomic
 
 _CITE = re.compile(r"\[(c\d+(?:\s*,\s*c\d+)*)\]")
+_CODE_BLOCK = re.compile(r"```.*?(?:```|\Z)", re.DOTALL)
+# Shorter sentences are mostly transitions and headings-in-prose, not statements of fact.
+MIN_SENTENCE_WORDS = 8
 
 
 def render(run: Run, title: str, sections: list[dict[str, str]], summary: str) -> dict[str, Any]:
@@ -58,7 +62,6 @@ def compose(
     claims = {c["id"]: c for c in run.ledger["claims"]}
     footnotes: dict[str, int] = {}
     warnings: list[str] = []
-    uncited_paragraphs = 0
 
     def replace(match: re.Match[str]) -> str:
         """Turn [c1, c3] into [1][2], numbering claims in order of first use."""
@@ -76,20 +79,30 @@ def compose(
             refs.append(f"[^{footnotes[claim_id]}]")
         return "".join(refs)
 
+    def check(label: str, body: str) -> dict[str, Any]:
+        """Warn about uncited sentences and single-source reliance in one block of prose."""
+        total, uncited = _sentences(body)
+        if uncited:
+            warnings.append(f"{label}: {len(uncited)} of {total} sentences cite no claims, "
+                            f"e.g. \"{_one_line(uncited[0], 80)}\"")
+        cited = [claims[cid] for cid in _cited_ids(body) if cid in claims]
+        sources = sorted(run._independent_docs([e for c in cited for e in c["evidence"]]))
+        return {"sentences": total, "uncited_sentences": uncited, "sources": sources}
+
+    check("summary", summary)
     summary_md = _CITE.sub(replace, summary.strip())
     body_md: list[str] = []
     rendered_sections = []
     for section in sections:
         heading = (section.get("heading") or "").strip() or "Untitled"
         body = (section.get("body") or "").strip()
-        for paragraph in re.split(r"\n\s*\n", body):
-            if _is_prose(paragraph) and not _CITE.search(paragraph):
-                uncited_paragraphs += 1
+        checked = check(f'section "{heading}"', body)
+        if len(checked["sources"]) == 1:
+            warnings.append(
+                f'section "{heading}" rests on a single source ({checked["sources"][0]})')
         rendered = _CITE.sub(replace, body)
         body_md.append(f"## {heading}\n\n{rendered}\n")
-        rendered_sections.append({"heading": heading, "body": body})
-    if uncited_paragraphs:
-        warnings.append(f"{uncited_paragraphs} prose paragraphs cite no claims")
+        rendered_sections.append({"heading": heading, "body": body, **checked})
 
     manifest = run.manifest
     lines = [f"# {title.strip() or manifest['question']}", ""]
@@ -134,10 +147,31 @@ def compose(
     return "\n".join(lines), report
 
 
-def _is_prose(paragraph: str) -> bool:
-    """True for a paragraph that makes statements (not a heading, list intro or code)."""
-    text = paragraph.strip()
-    return len(text.split()) >= 12 and not text.startswith(("#", "```", "|"))
+def _cited_ids(text: str) -> list[str]:
+    """Claim ids cited in `text`, in order, with repeats."""
+    return [part.strip() for m in _CITE.finditer(text) for part in m.group(1).split(",")]
+
+
+def _sentences(body: str) -> tuple[int, list[str]]:
+    """Count the statement sentences in `body` and return those with no [cN] citation.
+
+    Headings, tables and code are skipped, and so are sentences under MIN_SENTENCE_WORDS.
+    A citation placed after the full stop ("... fast. [c1]") stays with its sentence,
+    because the splitter only breaks before a capital letter or digit.
+    """
+    total = 0
+    uncited: list[str] = []
+    for paragraph in re.split(r"\n\s*\n", _CODE_BLOCK.sub("", body)):
+        paragraph = paragraph.strip()
+        if paragraph.startswith(("#", "|")):
+            continue
+        for sentence in textutil._SENTENCE_END.split(paragraph):
+            if len(_CITE.sub("", sentence).split()) < MIN_SENTENCE_WORDS:
+                continue
+            total += 1
+            if not _CITE.search(sentence):
+                uncited.append(" ".join(sentence.split()))
+    return total, uncited
 
 
 def _quality_line(stats: dict[str, Any]) -> str:
