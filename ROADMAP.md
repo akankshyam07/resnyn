@@ -251,9 +251,17 @@ Each phase ends with a working, tested project and a changelog entry.
   text with control characters removed. Motivation: a reviewer has to be able to check
   a run without an MCP client; a survey of research agents (arXiv 2608.05179) found
   only 38% release execution traces and names reviewer verification as the bottleneck.
-- [ ] `resnyn replay <run>`: re-drive a run's trace against the fetch cache offline and
-  report where the rebuilt ledger differs. Needs the trace to keep full arguments for
-  `add_source` (it stores only a character count today).
+- [x] `resnyn replay <run>`: re-drive a run's trace against the fetch cache offline and
+  report where the rebuilt ledger differs (document hashes, passage offsets, claims,
+  verdicts). It never touches the network or the run: fetched pages are re-extracted
+  from the cached bodies, and exit status 1 means the ledger did not come out the same,
+  so it works as a regression check on the extractor, splitter and quote matcher (the
+  recorded-trace smoke set of phase 5). The trace now keeps tool arguments in full;
+  only results are shortened. Text the host supplied (`add_source`, `add_files`) is not
+  duplicated into the trace: replay reads it from the run's `documents/`, so those
+  sources are checked for consistency, not re-derived. Replay stops at the first call
+  it cannot repeat, because later document and claim ids depend on it; runs traced
+  before this change stop where an argument was shortened.
 - [ ] Report schema built around claims and passages; Markdown and JSON in core, DOCX /
   PDF / Notion as extras.
 - [x] `finish_run` warnings per sentence, not per paragraph: uncited sentences and

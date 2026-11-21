@@ -393,7 +393,8 @@ def add_source(
         Same shape as fetch.
     """
     return _traced(
-        run_id, "add_source", {"url": url, "title": title, "chars": len(text)},
+        run_id, "add_source",
+        {"url": url, "title": title, "published": published, "chars": len(text)},
         lambda run: _document_handle(run, run.add_document(
             url, title, text, origin="host", meta={"published": published})),
     )
@@ -495,7 +496,8 @@ def add_claim(
     """
     return _traced(
         run_id, "add_claim",
-        {"claim": claim, "evidence": evidence, "section": section, "stance": stance},
+        {"claim": claim, "evidence": evidence, "section": section, "verifiable": verifiable,
+         "stance": stance, "contradicts": contradicts},
         lambda run: run.add_claim(claim, evidence, section, verifiable, stance, contradicts),
     )
 

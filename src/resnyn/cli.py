@@ -2,6 +2,7 @@
 
     resnyn inspect [run_id]     list runs, or show one run's sources, claims and trace
     resnyn render <run_id>      rebuild a finished run's report (stdout or --output)
+    resnyn replay <run_id>      re-drive a run's trace offline, report ledger differences
     resnyn doctor               the doctor tool's checks, exit status 1 if not ready
 
 Read-only: nothing here changes a run or appends to its trace. Like the server, it makes
@@ -35,17 +36,12 @@ def trace_summary(run: Run) -> dict[str, Any]:
     """Tool-call counts and total tool time from a run's trace.jsonl."""
     calls: Counter[str] = Counter()
     total_ms = 0
-    try:
-        lines = (run.path / "trace.jsonl").read_text("utf-8").splitlines()
-    except OSError:
-        lines = []
-    for line in lines:
+    for entry in run.trace_entries():
+        calls[entry["tool"]] += 1
         try:
-            entry = json.loads(line)
-            calls[entry["tool"]] += 1
             total_ms += int(entry.get("ms") or 0)
-        except (ValueError, KeyError, TypeError):
-            continue  # a torn last line from a crashed run shouldn't hide the rest
+        except (ValueError, TypeError):
+            continue
     return {"calls": sum(calls.values()), "ms": total_ms, "by_tool": dict(calls.most_common())}
 
 
@@ -142,6 +138,25 @@ def _render(run: Run, fmt: str, output: str) -> int:
     return 0
 
 
+def _replay(run: Run, as_json: bool) -> int:
+    """Re-drive a run's trace offline; exit status 1 when the rebuilt ledger differs."""
+    from resnyn.runs.replay import replay  # imported here so inspect/render don't load httpx
+
+    result = replay(run)
+    if as_json:
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+    else:
+        print(f"Replayed {result['calls']} of {result['recorded']} recorded calls of run "
+              f"{run.id} offline.")
+        for problem in result["problems"]:
+            print(f"  stopped at {_plain(problem, 200)}")
+        for difference in result["differences"]:
+            print(f"  differs: {_plain(difference, 200)}")
+        print("The rebuilt ledger matches the run." if result["identical"]
+              else "The rebuilt ledger does not match the run.")
+    return 0 if result["identical"] else 1
+
+
 def _doctor(as_json: bool) -> int:
     """Print the doctor tool's checks; exit status 1 when something is broken."""
     from resnyn.server import doctor  # imported here so inspect/render don't load FastMCP
@@ -176,6 +191,11 @@ def _parser() -> argparse.ArgumentParser:
     render.add_argument("--format", choices=["md", "json"], default="md")
     render.add_argument("-o", "--output", default="", help="write here instead of stdout")
 
+    replay = commands.add_parser(
+        "replay", help="re-drive a run's trace against the fetch cache, offline")
+    replay.add_argument("run_id")
+    replay.add_argument("--json", action="store_true", help="machine-readable output")
+
     doctor = commands.add_parser("doctor", help="check configuration")
     doctor.add_argument("--json", action="store_true", help="machine-readable output")
     return parser
@@ -187,6 +207,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "doctor":
             return _doctor(args.json)
+        if args.command == "replay":
+            return _replay(Run.open(args.run_id), args.json)
         if args.command == "render":
             return _render(Run.open(args.run_id), args.format, args.output)
         if not args.run_id:

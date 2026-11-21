@@ -82,18 +82,22 @@ class Run:
     # ── lifecycle ────────────────────────────────────────────────────────────
 
     @classmethod
-    def create(cls, question: str, playbook: str, constraints: list[str] | None = None) -> "Run":
+    def create(cls, question: str, playbook: str, constraints: list[str] | None = None,
+               root: Path | None = None) -> "Run":
         """Create a new run directory for `question`.
 
         `constraints` are the user's hard requirements (date range, region, source types…);
         they are stored so every verdict and the final report can be checked against them.
+        A run created under an explicit `root` (replay's scratch directory) is not
+        registered, so Run.open never returns it in place of a real run with the same id.
         """
         question = question.strip()
         if not question:
             raise RunError("question must not be empty")
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
         base = f"{stamp}-{_slug(question)}"
-        root = runs_dir()
+        registered = root is None
+        root = root or runs_dir()
         run_id, n = base, 1
         while (root / run_id).exists():
             n += 1
@@ -115,8 +119,9 @@ class Run:
             "outline": [], "documents": [], "passages": [], "claims": [], "open_questions": [],
         })
         run = cls(path)
-        with _open_runs_lock:
-            _open_runs[run_id] = run
+        if registered:
+            with _open_runs_lock:
+                _open_runs[run_id] = run
         return run
 
     @classmethod
@@ -141,16 +146,36 @@ class Run:
             _write_json_atomic(self.path / "manifest.json", self.manifest)
 
     def trace(self, tool: str, args: dict[str, Any], result: Any, started: float) -> None:
-        """Append one tool call to trace.jsonl."""
+        """Append one tool call to trace.jsonl.
+
+        Arguments are kept in full, because `resnyn replay` re-drives the run from them;
+        only results are shortened.
+        """
         entry = {
             "ts": _now(),
             "tool": tool,
-            "args": _clip(args),
+            "args": args,
             "result": _clip(result),
             "ms": round((time.monotonic() - started) * 1000),
         }
         with self.lock, (self.path / "trace.jsonl").open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+    def trace_entries(self) -> list[dict[str, Any]]:
+        """Parsed trace.jsonl entries in call order."""
+        try:
+            lines = (self.path / "trace.jsonl").read_text("utf-8").splitlines()
+        except OSError:
+            return []
+        entries = []
+        for line in lines:
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                continue  # a torn last line from a crashed run shouldn't hide the rest
+            if isinstance(entry, dict) and isinstance(entry.get("tool"), str):
+                entries.append(entry)
+        return entries
 
     # ── outline ─────────────────────────────────────────────────────────────
 

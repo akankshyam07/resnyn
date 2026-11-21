@@ -16,9 +16,9 @@ the agent's own plan, and resnyn adds nothing to your bill.
 
 > **Status: phases 2 and 3 are in.** Research runs, the evidence ledger, quote checking,
 > free scholarly search (OpenAlex, arXiv, Crossref, Semantic Scholar), keyless fetch,
-> local files, five playbooks, a Claude Code skill and a Codex `AGENTS.md` snippet work
-> today. The CLI, run replay and evaluation are still to come; see
-> [ROADMAP.md](ROADMAP.md). Don't add model-provider keys back.
+> local files, five playbooks, a Claude Code skill, a Codex `AGENTS.md` snippet and the
+> `resnyn` CLI (inspect, render, replay, doctor) work today. Evaluation is still to come;
+> see [ROADMAP.md](ROADMAP.md). Don't add model-provider keys back.
 
 ---
 
@@ -146,10 +146,18 @@ resnyn inspect                       # recent runs, newest first
 resnyn inspect <run_id>              # sources, outline readiness, claims, open questions, trace summary
 resnyn inspect <run_id> --verdict partial   # only claims with that verdict (or: unjudged)
 resnyn render <run_id> -o report.md  # rebuild a finished run's report (--format json for the data)
+resnyn replay <run_id>               # re-drive the run's trace offline; exit status 1 if the ledger differs
 resnyn doctor                        # same checks as the doctor tool; exit status 1 if not ready
 ```
 
-`inspect` and `doctor` take `--json`. None of these change a run or its trace.
+`inspect`, `replay` and `doctor` take `--json`. None of these change a run or its trace.
+
+`replay` repeats every recorded call that changed the run into a scratch copy, using
+only the fetch cache (no network), and compares the result with the run's ledger. A
+match means the same cached pages still give the same text, passages and quote matches.
+It stops at the first call it cannot repeat, for example a page that is no longer in
+the cache. Text you supplied through `add_source` or `add_files` is taken from the run's
+own `documents/` folder.
 
 ## Roadmap at a glance
 
@@ -159,7 +167,7 @@ resnyn doctor                        # same checks as the doctor tool; exit stat
 | 1 | Remove server-side models, `src/` layout, light core with optional extras *(done)* |
 | 2 | Run directories, evidence ledger, quote checks, free sources *(core done)*, offline replay |
 | 3 | Playbooks as MCP prompts, a Claude Code skill and Codex `AGENTS.md` guidance *(done)* |
-| 4 | `resnyn` CLI (`inspect`, `render`, `doctor` *done*; `replay` next), claim-linked reports (MD / JSON core, DOCX / Notion extras) |
+| 4 | `resnyn` CLI (`inspect`, `render`, `replay`, `doctor` *done*), claim-linked reports (MD / JSON core, DOCX / Notion extras) |
 | 5 | Evaluation through headless Claude Code / Codex, metrics from ledgers |
 | 6 | Optional: memory as a corpus of past evidence |
 
