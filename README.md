@@ -148,6 +148,8 @@ resnyn inspect <run_id> --verdict partial   # only claims with that verdict (or:
 resnyn render <run_id> -o report.md  # rebuild a finished run's report (--format json for the data)
 resnyn render <run_id> --format docx -o report.docx   # Word file; needs the docx extra
 resnyn replay <run_id>               # re-drive the run's trace offline; exit status 1 if the ledger differs
+resnyn eval                          # score recent runs from their ledgers; Markdown table per playbook
+resnyn eval --tasks tasks.jsonl      # only runs answering a task set; adds gold-source recall and answer match
 resnyn doctor                        # same checks as the doctor tool; exit status 1 if not ready
 ```
 
@@ -168,8 +170,8 @@ own `documents/` folder.
 | 1 | Remove server-side models, `src/` layout, light core with optional extras *(done)* |
 | 2 | Run directories, evidence ledger, quote checks, free sources *(core done)*, offline replay |
 | 3 | Playbooks as MCP prompts, a Claude Code skill and Codex `AGENTS.md` guidance *(done)* |
-| 4 | `resnyn` CLI (`inspect`, `render`, `replay`, `doctor`) and claim-linked reports (MD / JSON core, DOCX extra) *done*; PDF / Notion renderers and report profiles to come |
-| 5 | Evaluation through headless Claude Code / Codex, metrics from ledgers |
+| 4 | `resnyn` CLI (`inspect`, `render`, `replay`, `eval`, `doctor`) and claim-linked reports (MD / JSON core, DOCX extra) *done*; PDF / Notion renderers and report profiles to come |
+| 5 | Metrics from ledgers and playbook comparison (`resnyn eval`) *done*; headless Claude Code / Codex runner and CI smoke set to come |
 | 6 | Optional: memory as a corpus of past evidence |
 
 ## Development

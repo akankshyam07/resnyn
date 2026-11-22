@@ -3,6 +3,7 @@
     resnyn inspect [run_id]     list runs, or show one run's sources, claims and trace
     resnyn render <run_id>      rebuild a finished run's report (stdout or --output)
     resnyn replay <run_id>      re-drive a run's trace offline, report ledger differences
+    resnyn eval [run_id ...]    score runs from their ledgers, compared by playbook
     resnyn doctor               the doctor tool's checks, exit status 1 if not ready
 
 Read-only: nothing here changes a run or appends to its trace. Like the server, it makes
@@ -162,6 +163,76 @@ def _replay(run: Run, as_json: bool) -> int:
     return 0 if result["identical"] else 1
 
 
+def _eval(run_ids: list[str], tasks_file: str, limit: int, as_json: bool) -> int:
+    """Score runs from their ledgers and print a Markdown comparison by playbook.
+
+    Without run ids the most recent `limit` runs are scored; with a task set, only those
+    answering one of its questions.
+    """
+    from resnyn.runs import metrics
+
+    tasks = metrics.load_tasks(Path(tasks_file).expanduser()) if tasks_file else []
+    scores = []
+    for run_id in run_ids or [r["run_id"] for r in store.list_runs(limit)]:
+        run = Run.open(run_id)
+        task = metrics.task_for(run, tasks)
+        if task or run_ids or not tasks:
+            scores.append(metrics.score(run, task))
+    if not scores:
+        raise RunError("no runs to score")
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for s in scores:
+        groups.setdefault(s["playbook"] or "-", []).append(s)
+    answered = {s["task"] for s in scores}
+    result = {
+        "runs": scores,
+        "by_playbook": {p: {"runs": len(g), **metrics.mean_scores(g)}
+                        for p, g in sorted(groups.items())},
+        "tasks_without_run": [t["id"] for t in tasks if t["id"] not in answered],
+    }
+    if as_json:
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return 0
+
+    means = result["by_playbook"]
+    notes = {
+        "checked": ("Checked by resnyn", "Re-derived from the stored files; no model involved."),
+        "self_reported": ("Self-reported by the host", "The host's verdicts on its own "
+                          "evidence, as shares of all claims. A self-assessment, not a score."),
+    }
+    print(f"# resnyn eval: {len(scores)} run{'s' if len(scores) != 1 else ''}")
+    for group in metrics.GROUPS:
+        print(f"\n## {notes[group][0]}\n\n{notes[group][1]} Means per playbook.\n")
+        print(_row(["metric", *(f"{p} ({m['runs']})" for p, m in means.items())]))
+        print(_row(["---"] * (len(means) + 1)))
+        for key in scores[0][group]:
+            print(_row([key, *(_value(m[group][key]) for m in means.values())]))
+    print("\n## Runs\n")
+    print(_row(["run", "playbook", "status", "task", "quote validity", "uncited sentences",
+                "supported", "partial", "unsupported"]))
+    print(_row(["---"] * 9))
+    for s in scores:
+        checked, verdicts = s["checked"], s["self_reported"]
+        print(_row([s["run_id"], s["playbook"], s["status"], s["task"] or "-",
+                    _value(checked["quote_validity"]), _value(checked["uncited_sentence_rate"]),
+                    *(_value(verdicts[v]) for v in store.VERDICTS)]))
+    if result["tasks_without_run"]:
+        print(f"\nTasks with no run: {_plain(', '.join(result['tasks_without_run']))}")
+    return 0
+
+
+def _value(value: Any) -> str:
+    """A metric for a table cell: n/a when it had nothing to divide by."""
+    if value is None:
+        return "n/a"
+    return ("no", "yes")[value] if isinstance(value, bool) else f"{value:g}"
+
+
+def _row(cells: list[Any]) -> str:
+    """One Markdown table row; cell text is made terminal-safe and cannot break the table."""
+    return "| " + " | ".join(_plain(c).replace("|", "\\|") for c in cells) + " |"
+
+
 def _doctor(as_json: bool) -> int:
     """Print the doctor tool's checks; exit status 1 when something is broken."""
     from resnyn.server import doctor  # imported here so inspect/render don't load FastMCP
@@ -202,6 +273,17 @@ def _parser() -> argparse.ArgumentParser:
     replay.add_argument("run_id")
     replay.add_argument("--json", action="store_true", help="machine-readable output")
 
+    evaluate = commands.add_parser(
+        "eval", help="score runs from their ledgers and compare playbooks (Markdown)")
+    evaluate.add_argument("run_ids", nargs="*", metavar="run_id",
+                          help="omit to score recent runs")
+    evaluate.add_argument("--tasks", default="", metavar="FILE",
+                          help="JSONL task set: question, optional reference_answer and "
+                               "gold_sources; runs are matched to tasks by question")
+    evaluate.add_argument("--limit", type=int, default=20,
+                          help="recent runs to consider when none are named (default 20)")
+    evaluate.add_argument("--json", action="store_true", help="machine-readable output")
+
     doctor = commands.add_parser("doctor", help="check configuration")
     doctor.add_argument("--json", action="store_true", help="machine-readable output")
     return parser
@@ -213,6 +295,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "doctor":
             return _doctor(args.json)
+        if args.command == "eval":
+            return _eval(args.run_ids, args.tasks, max(1, min(args.limit, 200)), args.json)
         if args.command == "replay":
             return _replay(Run.open(args.run_id), args.json)
         if args.command == "render":

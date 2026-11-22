@@ -1,0 +1,176 @@
+"""Evaluation metrics for a run, computed from its directory alone.
+
+Two groups, kept apart on purpose. `checked` is what resnyn re-derives from the stored
+files: quotes compared with the source text again, report sentences that cite nothing,
+source counts, the trace. `self_reported` is the host's verdicts on its own evidence. LLM
+judges are weakest at exactly that task (REFLECT, arXiv 2605.19196), and judges with the
+same F1 differ in how readily they pass a claim (arXiv 2607.08700), so the whole verdict
+distribution is reported as a self-assessment, never as one score.
+
+Read-only, and like the rest of resnyn it calls no model.
+"""
+
+import json
+import re
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from resnyn.runs import report
+from resnyn.runs import text as textutil
+from resnyn.runs.store import VERDICTS, Run, RunError
+
+GROUPS = ("checked", "self_reported")
+
+
+def load_tasks(path: Path) -> list[dict[str, Any]]:
+    """Read a task set: one JSON object per line.
+
+    `question` is required. `id` defaults to t<line number>; `reference_answer` (a short
+    string) and `gold_sources` (a list of URLs) are optional.
+    """
+    tasks = []
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            task = json.loads(line)
+        except ValueError as exc:
+            raise RunError(f"{path}:{n}: not valid JSON ({exc})") from exc
+        if not isinstance(task, dict) or not str(task.get("question") or "").strip():
+            raise RunError(f"{path}:{n}: a task needs a non-empty \"question\"")
+        if not isinstance(task.get("gold_sources") or [], list):
+            raise RunError(f"{path}:{n}: \"gold_sources\" must be a list of URLs")
+        tasks.append({**task, "id": str(task.get("id") or f"t{n}")})
+    return tasks
+
+
+def task_for(run: Run, tasks: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The task whose question is the run's question (case and whitespace folded)."""
+    question = textutil.normalise(run.manifest["question"])
+    return next((t for t in tasks if textutil.normalise(str(t["question"])) == question), None)
+
+
+def score(run: Run, task: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Metrics of one run; every rate is None when it has nothing to divide by.
+
+    Sentence metrics and `answer_found` need a finished run and are None otherwise. The
+    report is rebuilt rather than read, so runs finished by older versions are scored by
+    the same rules.
+    """
+    task = task or {}
+    ledger, stats, manifest = run.ledger, run.stats(), run.manifest
+    claims, documents = ledger["claims"], ledger["documents"]
+    evidence = [e for c in claims for e in c["evidence"]]
+    texts: dict[str, str] = {}
+    cited = {e["doc_id"] for e in evidence}
+    origins = [d.get("origin") for d in documents if d["id"] in cited]
+    entries = run.trace_entries()
+
+    try:
+        rendered = report.rerender(run)[1]
+    except RunError:
+        rendered = None
+    statements = prose = None
+    if rendered:
+        statements = rendered["summary_statements"] + [
+            s for section in rendered["sections"] for s in section["statements"]]
+        prose = " ".join([rendered["summary"], *(s["body"] for s in rendered["sections"])])
+    uncited = None if statements is None else sum(1 for s in statements if not s["claims"])
+
+    gold = {_url_key(str(u)) for u in task.get("gold_sources") or []}
+    reference = textutil.normalise(str(task.get("reference_answer") or ""))
+    return {
+        "run_id": run.id,
+        "task": task.get("id"),
+        "question": manifest["question"],
+        "playbook": manifest.get("playbook", ""),
+        "status": manifest["status"],
+        "checked": {
+            "claims": len(claims),
+            "quotes": len(evidence),
+            "quote_validity": _share(sum(_quote_holds(run, e, texts) for e in evidence),
+                                     len(evidence)),
+            "claims_single_source": stats["claims_single_source"],
+            "sentences": None if statements is None else len(statements),
+            "uncited_sentences": uncited,
+            "uncited_sentence_rate": _share(uncited, len(statements or [])),
+            "single_source_sections": None if rendered is None else sum(
+                1 for s in rendered["sections"] if len(s["sources"]) == 1),
+            "documents": stats["documents"],
+            "independent_documents": stats["independent_documents"],
+            "domains": stats["domains"],
+            "uncited_documents": stats["uncited_documents"],
+            # Only a fetched URL was resolved by resnyn; the host vouches for the others.
+            "cited_fetched": origins.count("fetch"),
+            "cited_host_supplied": origins.count("host"),
+            "cited_local": origins.count("local"),
+            "open_questions": stats["open_questions"],
+            "tool_calls": len(entries),
+            "tool_seconds": round(sum(_number(e.get("ms")) for e in entries) / 1000, 1),
+            "wall_clock_seconds": _seconds(manifest.get("created_at"),
+                                           manifest.get("finished_at")),
+            "gold_sources_stored": _share(
+                len(gold & {_url_key(d["url"]) for d in documents}), len(gold)),
+            "gold_sources_cited": _share(
+                len(gold & {_url_key(d["url"]) for d in documents if d["id"] in cited}),
+                len(gold)),
+            # ponytail: containment after folding fits short reference answers (a name, a
+            # number). Grading a long answer takes judgement, which is the host's job.
+            "answer_found": (reference in textutil.normalise(prose)
+                             if reference and prose is not None else None),
+        },
+        "self_reported": {
+            **{v: _share(stats[f"claims_{v}"], len(claims)) for v in VERDICTS},
+            "unjudged": _share(stats["claims_unjudged"], len(claims)),
+            "support_rate": stats["support_rate"],
+        },
+    }
+
+
+def mean_scores(scores: list[dict[str, Any]]) -> dict[str, Any]:
+    """Mean of every metric over `scores` (at least one); runs without a value are left out."""
+    return {group: {key: _mean([s[group][key] for s in scores]) for key in scores[0][group]}
+            for group in GROUPS}
+
+
+def _quote_holds(run: Run, item: dict[str, Any], texts: dict[str, str]) -> bool:
+    """Whether the stored document still has this quote at the recorded offsets."""
+    doc_id = item["doc_id"]
+    if doc_id not in texts:
+        try:
+            texts[doc_id] = run.document_text(doc_id)
+        except (RunError, OSError):
+            texts[doc_id] = ""
+    return bool(item["quote"]) and texts[doc_id][item["start"]:item["end"]] == item["quote"]
+
+
+def _share(part: int | None, whole: int) -> float | None:
+    """part / whole rounded to three places, or None when either is missing."""
+    return round(part / whole, 3) if whole and part is not None else None
+
+
+def _mean(values: list[Any]) -> float | None:
+    """Mean of the values that are present; True counts as 1."""
+    known = [float(v) for v in values if v is not None]
+    return round(sum(known) / len(known), 3) if known else None
+
+
+def _number(value: Any) -> float:
+    """A trace timing as a number; 0 for anything else."""
+    return float(value) if isinstance(value, (int, float)) else 0.0
+
+
+def _seconds(start: Any, end: Any) -> float | None:
+    """Seconds between two ISO timestamps, or None when either is missing or malformed."""
+    try:
+        return (datetime.fromisoformat(end) - datetime.fromisoformat(start)).total_seconds()
+    except (TypeError, ValueError):
+        return None
+
+
+def _url_key(url: str) -> str:
+    """A URL without scheme, www, fragment or trailing slash, for matching gold sources."""
+    # ponytail: no canonicalisation beyond this (an arXiv abs and pdf link differ). Add
+    # DOI / arXiv-id matching when a benchmark adapter needs it.
+    return re.sub(r"^[a-z]+://(www\.)?", "", url.strip().lower()).split("#")[0].rstrip("/")

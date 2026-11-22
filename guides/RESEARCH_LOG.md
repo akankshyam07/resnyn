@@ -2,6 +2,53 @@
 
 Findings from the scheduled research passes that steer resnyn's roadmap. Newest first.
 
+## 2026-11-22
+
+Two searches for October or November 2026 deep-research evaluation papers again returned
+nothing newer than what is logged. Each page below was read by a fetch subagent and is
+summarised from its report: abstract pages only for the papers, not the full text.
+
+### ResearchQA: Benchmarking Citation-Grounded Question-Answering on Scientific Papers
+<https://arxiv.org/abs/2607.11074> (Jul 2026, verified from abstract)
+
+- Finding: 6,211 single-paper question-answer pairs from 494 open-access papers, scored
+  with a deterministic citation matcher and an LLM rubric evaluator. The citation metrics
+  separate the eight models more clearly than the evaluator scores, which stay tightly
+  compressed. Several supporting passages can be valid for one claim, and a grounded
+  refusal is rewarded when the paper does not support an answer.
+- Implication: more support for reporting what resnyn can check without a model ahead of
+  verdict-based rates. Two gaps in the task format follow: a task cannot list alternative
+  gold passages, and there is no credit for a run that correctly records an open
+  question instead of an answer.
+- Roadmap: cited in the phase 5 metrics item, which notes the first gap as not done.
+
+### Multimodal Fact-Level Attribution for Verifiable Reasoning (MuRGAt)
+<https://arxiv.org/abs/2602.11509> (Feb 2026, ICML 2026, verified from abstract)
+
+- Finding: a fact-level attribution benchmark over video and audio. Strong multimodal
+  models often hallucinate citations even when their reasoning is correct, and forcing
+  structured grounding often lowers accuracy. The abstract gives no numbers and does not
+  say whether the automatic evaluator uses an LLM judge.
+- Implication: answer accuracy and citation correctness move independently, so
+  `answer_found` and the citation metrics must stay separate columns and never be folded
+  into one score. resnyn stores text only; nothing else transfers.
+- Roadmap: no change.
+
+### MCP specification 2026-07-28 changelog, tool-facing details
+<https://modelcontextprotocol.io/specification/2026-07-28/changelog> (verified; the
+draft changelog lists no tool changes since. The version index was not checked, so a
+newer revision is not ruled out by this pass.)
+
+- Finding: beyond the stateless core already logged on 2026-11-20: `tools/list` results
+  must carry `ttlMs` and `cacheScope` and should come in a deterministic order, every
+  result carries `resultType`, `outputSchema` may use any JSON Schema 2020-12 keyword
+  (SEP-2106), and tasks move to an extension polled with `tasks/get`.
+- Implication: all of this is FastMCP's to implement. resnyn's tool list is static and
+  the same for every client, so `cacheScope` "public" fits, and `run_id` is already the
+  server-minted handle the spec recommends in place of sessions. Check these when the
+  FastMCP pin is raised; nothing to build now.
+- Roadmap: no change.
+
 ## 2026-11-21 (second pass)
 
 All three papers verified from their arXiv abstract pages. A search for the MCP

@@ -287,10 +287,12 @@ Each phase ends with a working, tested project and a changelog entry.
   security, frontend spec, feature ticket) move to an optional `legacy` profile set.
 
 ### Phase 5: Evaluation
-- Task-set format (JSONL: question, optional reference answer, optional gold sources).
-- Runner that drives the host agent headless (`claude -p`, `codex exec`) through
+- [x] Task-set format (JSONL, one task per line: `question`, optional `id`,
+  `reference_answer` and `gold_sources`). `resnyn eval --tasks FILE` matches runs to
+  tasks by question (case and whitespace folded) and lists tasks no run answered.
+- [ ] Runner that drives the host agent headless (`claude -p`, `codex exec`) through
   resnyn, so evaluation uses your existing agent plan, not separate API keys.
-- Metrics from ledgers: quote validity, verdict-supported rate, unsupported-claim rate,
+- [x] Metrics from ledgers (`runs/metrics.py`, `resnyn eval`): quote validity, verdict-supported rate, unsupported-claim rate,
   gold-source recall, source diversity, tool calls, wall-clock. Answer accuracy where a
   reference answer exists. Also: the `partial` rate on its own (DeepWeb-Bench, arXiv
   2605.21482: over 70% of frontier-model errors are derivation and calibration, not
@@ -302,8 +304,21 @@ Each phase ends with a working, tested project and a changelog entry.
   accurate at spotting injected failures in research-agent traces, worst on evidence
   verification, and arXiv 2607.08700 finds judges with equal F1 differ widely in
   false-positive rate, so a verdict-based support rate is a self-report, not a score.
-- Compare playbooks, and hosts, side by side; a Markdown summary for PRs.
-- A small offline smoke set in CI using recorded traces (no network, no agent).
+  Shipped as two groups. `checked` is re-derived from the run directory with no model:
+  each stored quote is compared again with the document text at its recorded offsets,
+  the report is rebuilt to count uncited sentences and single-source sections, cited
+  sources are split by `origin`, and gold-source recall (stored and cited) and a folded
+  containment check for short reference answers are added when a task supplies them.
+  `self_reported` is the full verdict distribution as shares of all claims. ResearchQA
+  (arXiv 2607.11074) supports leading with the first group: its deterministic citation
+  matcher separated eight models more clearly than LLM rubric scores, which stayed
+  tightly compressed. Not yet done: gold sources match by URL only (no DOI or arXiv-id
+  canonicalisation), and a task cannot list alternative gold passages.
+- [x] Compare playbooks side by side; a Markdown summary for PRs. `resnyn eval` prints
+  Markdown tables of per-playbook means and a per-run table; `--json` for the data.
+- [ ] Compare hosts side by side. The manifest does not record which host agent drove a
+  run; the headless runner is where that becomes known.
+- [ ] A small offline smoke set in CI using recorded traces (no network, no agent).
 
 ### Phase 6: Memory, done properly *(optional)*
 - Past ledgers become a searchable local corpus, so a new run can reuse sources and

@@ -118,3 +118,49 @@ def test_doctor_exit_status_follows_ready(capsys):
     with patch("resnyn.server.doctor", return_value={**result, "ready": True}):
         assert cli.main(["doctor", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["ready"] is True
+
+
+def test_eval_scores_a_run_from_its_ledger_and_task(finished_run, tmp_path, capsys):
+    tasks = tmp_path / "tasks.jsonl"
+    tasks.write_text(
+        json.dumps({"id": "vec", "question": "  PGVECTOR or pinecone? ",
+                    "reference_answer": "use PGVECTOR",
+                    "gold_sources": ["http://www.example.com/a/", "https://example.com/zzz"]})
+        + "\n\n" + json.dumps({"question": "never researched"}) + "\n")
+    before = sorted(p.name for p in finished_run.path.iterdir())
+    assert cli.main(["eval", "--tasks", str(tasks), "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["tasks_without_run"] == ["t3"]
+    (score,) = result["runs"]
+    checked, verdicts = score["checked"], score["self_reported"]
+    assert score["task"] == "vec" and score["playbook"] == "compare"
+    assert (checked["claims"], checked["quotes"], checked["quote_validity"]) == (2, 2, 1.0)
+    assert checked["uncited_sentences"] == 0 and checked["single_source_sections"] == 1
+    assert (checked["cited_fetched"], checked["cited_host_supplied"]) == (1, 0)
+    assert (checked["gold_sources_stored"], checked["gold_sources_cited"]) == (0.5, 0.5)
+    assert checked["answer_found"] is True and checked["tool_calls"] == 1
+    assert (verdicts["supported"], verdicts["partial"], verdicts["unjudged"]) == (0.5, 0.5, 0.0)
+    assert result["by_playbook"]["compare"]["checked"]["answer_found"] == 1.0
+    assert sorted(p.name for p in finished_run.path.iterdir()) == before
+
+
+def test_eval_prints_markdown_and_notices_a_changed_source(finished_run, capsys):
+    store._open_runs.clear()
+    open_run = store.Run.create("unfinished | question?", "iterative")
+    (finished_run.path / "documents" / "d1.txt").write_text("rewritten after the run")
+    assert cli.main(["eval", finished_run.id, open_run.id]) == 0
+    out = capsys.readouterr().out
+    assert "# resnyn eval: 2 runs" in out
+    assert "| metric | compare (1) | iterative (1) |" in out
+    assert "| quote_validity | 0 | n/a |" in out and "| single_source_sections | 1 | n/a |" in out
+    assert "## Self-reported by the host" in out and "not a score" in out
+    assert f"| {open_run.id} | iterative | open | - | n/a | n/a | n/a | n/a | n/a |" in out
+
+
+def test_eval_reports_bad_task_files_and_empty_selections(tmp_path, capsys):
+    tasks = tmp_path / "tasks.jsonl"
+    tasks.write_text('{"question": ""}\n')
+    assert cli.main(["eval", "--tasks", str(tasks)]) == 2
+    assert "tasks.jsonl:1" in capsys.readouterr().err
+    assert cli.main(["eval"]) == 2
+    assert "no runs to score" in capsys.readouterr().err
