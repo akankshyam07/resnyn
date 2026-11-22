@@ -362,8 +362,16 @@ Each phase ends with a working, tested project and a changelog entry.
   `self_reported` is the full verdict distribution as shares of all claims. ResearchQA
   (arXiv 2607.11074) supports leading with the first group: its deterministic citation
   matcher separated eight models more clearly than LLM rubric scores, which stayed
-  tightly compressed. Not yet done: gold sources match by URL only (no DOI or arXiv-id
-  canonicalisation), and a task cannot list alternative gold passages.
+  tightly compressed. Gold sources match by identifier where there is one: an arXiv
+  paper counts whichever page the host read (abs, pdf, html, any version, or arXiv's own
+  DOI), and a DOI counts however it is written (doi.org link, `doi:` or bare); a task may
+  list either in place of a URL. Other URLs still match after dropping scheme, `www`,
+  fragment and trailing slash. Without this an agent that read the PDF of a gold paper
+  scored zero recall for it, so recall measured link spelling (CiteCheck, arXiv
+  2605.27700, treats a reference whose metadata drifted as a different case from a
+  fabricated one for the same reason: the work is the unit, not the string). Not yet done:
+  the ledger keeps a document's URL and not its DOI, so a gold DOI does not match the
+  publisher's landing page; and a task cannot list alternative gold passages.
 - [x] Compare playbooks side by side; a Markdown summary for PRs. `resnyn eval` prints
   Markdown tables of per-playbook means and a per-run table; `--json` for the data.
 - [x] Compare hosts side by side. `resnyn eval --by host` prints one column of means per

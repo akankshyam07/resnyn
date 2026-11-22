@@ -27,7 +27,7 @@ def load_tasks(path: Path) -> list[dict[str, Any]]:
     """Read a task set: one JSON object per line.
 
     `question` is required. `id` defaults to t<line number>; `reference_answer` (a short
-    string) and `gold_sources` (a list of URLs) are optional.
+    string) and `gold_sources` (a list of URLs, DOIs or arXiv ids) are optional.
     """
     tasks = []
     for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -40,7 +40,7 @@ def load_tasks(path: Path) -> list[dict[str, Any]]:
         if not isinstance(task, dict) or not str(task.get("question") or "").strip():
             raise RunError(f"{path}:{n}: a task needs a non-empty \"question\"")
         if not isinstance(task.get("gold_sources") or [], list):
-            raise RunError(f"{path}:{n}: \"gold_sources\" must be a list of URLs")
+            raise RunError(f"{path}:{n}: \"gold_sources\" must be a list of URLs, DOIs or arXiv ids")
         tasks.append({**task, "id": str(task.get("id") or f"t{n}")})
     return tasks
 
@@ -89,7 +89,7 @@ def score(run: Run, task: dict[str, Any] | None = None) -> dict[str, Any]:
         prose = " ".join([rendered["summary"], *(s["body"] for s in rendered["sections"])])
     uncited = None if statements is None else sum(1 for s in statements if not s["claims"])
 
-    gold = {_url_key(str(u)) for u in task.get("gold_sources") or []}
+    gold = {_source_key(str(u)) for u in task.get("gold_sources") or []}
     reference = textutil.normalise(str(task.get("reference_answer") or ""))
     return {
         "run_id": run.id,
@@ -123,9 +123,9 @@ def score(run: Run, task: dict[str, Any] | None = None) -> dict[str, Any]:
             "wall_clock_seconds": _seconds(manifest.get("created_at"),
                                            manifest.get("finished_at")),
             "gold_sources_stored": _share(
-                len(gold & {_url_key(d["url"]) for d in documents}), len(gold)),
+                len(gold & {_source_key(d["url"]) for d in documents}), len(gold)),
             "gold_sources_cited": _share(
-                len(gold & {_url_key(d["url"]) for d in documents if d["id"] in cited}),
+                len(gold & {_source_key(d["url"]) for d in documents if d["id"] in cited}),
                 len(gold)),
             # ponytail: containment after folding fits short reference answers (a name, a
             # number). Grading a long answer takes judgement, which is the host's job.
@@ -181,8 +181,26 @@ def _seconds(start: Any, end: Any) -> float | None:
         return None
 
 
-def _url_key(url: str) -> str:
-    """A URL without scheme, www, fragment or trailing slash, for matching gold sources."""
-    # ponytail: no canonicalisation beyond this (an arXiv abs and pdf link differ). Add
-    # DOI / arXiv-id matching when a benchmark adapter needs it.
-    return re.sub(r"^[a-z]+://(www\.)?", "", url.strip().lower()).split("#")[0].rstrip("/")
+# An arXiv id, new style (2605.21482) or old (hep-th/9901001), in a link, as
+# "arXiv:<id>" or inside arXiv's own DOI; the version and a .pdf ending are left out.
+_ARXIV = re.compile(r"(?:^arxiv:|(?:^|\.)arxiv\.org/(?:abs|pdf|html)/|^10\.48550/arxiv\.)"
+                    r"([a-z-]+(?:\.[a-z]{2})?/\d{7}|\d{4}\.\d{4,5})(?:v\d+)?(?:\.pdf)?$")
+_DOI = re.compile(r"^(?:doi:|(?:dx\.)?doi\.org/)?(10\.\d{4,9}/\S+)$")
+
+
+def _source_key(url: str) -> str:
+    """What a gold source and a stored document are matched by.
+
+    An arXiv paper is its id whichever page was read (abs, pdf, html, any version, or its
+    DOI), a DOI is itself however it is written (doi.org link, "doi:" or bare), and any
+    other URL loses scheme, www, fragment and trailing slash.
+    """
+    # ponytail: the ledger keeps a document's URL, not its DOI, so a gold DOI does not
+    # match the publisher's landing page. Store the DOI on the document when a benchmark
+    # adapter needs that.
+    key = re.sub(r"^[a-z]+://(www\.)?", "", url.strip().lower()).split("#")[0].rstrip("/")
+    doi = _DOI.match(key)
+    arxiv = _ARXIV.search(doi[1] if doi else key.split("?")[0])
+    if arxiv:
+        return f"arxiv:{arxiv[1]}"
+    return f"doi:{doi[1]}" if doi else key

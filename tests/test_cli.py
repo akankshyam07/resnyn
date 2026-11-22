@@ -8,7 +8,7 @@ from unittest.mock import patch
 import pytest
 
 from resnyn import cli
-from resnyn.runs import report, store
+from resnyn.runs import metrics, report, store
 from tests.test_runs import DOC_A, DOC_B
 
 
@@ -428,3 +428,27 @@ def test_render_notion_creates_a_page_in_batches(finished_run, monkeypatch, caps
     assert "secret-token" not in captured.out + captured.err + err
     assert before == sorted(
         (p.name, p.read_bytes()) for p in finished_run.path.rglob("*") if p.is_file())
+
+
+@pytest.mark.parametrize("gold, stored", [
+    ("https://arxiv.org/abs/2605.21482", "https://arxiv.org/pdf/2605.21482v2.pdf"),
+    ("arXiv:2605.21482v1", "http://export.arxiv.org/abs/2605.21482?context=cs.AI"),
+    ("https://doi.org/10.48550/arXiv.2605.21482", "https://arxiv.org/html/2605.21482v3"),
+    ("https://arxiv.org/abs/hep-th/9901001v2", "arxiv.org/pdf/hep-th/9901001"),
+    ("10.1000/XYZ.123", "https://dx.doi.org/10.1000/xyz.123"),
+    ("doi:10.1000/xyz.123", "https://doi.org/10.1000/xyz.123/"),
+    ("http://www.example.com/a/", "https://example.com/a#top"),
+])
+def test_gold_sources_match_across_spellings_of_one_paper(gold, stored):
+    assert metrics._source_key(gold) == metrics._source_key(stored)
+
+
+@pytest.mark.parametrize("gold, stored", [
+    ("https://arxiv.org/abs/2605.21482", "https://arxiv.org/abs/2605.21483"),
+    ("https://arxiv.org/abs/2605.21482", "https://notarxiv.org/abs/2605.21482"),
+    ("10.1000/xyz.123", "https://doi.org/10.1000/xyz.124"),
+    ("https://example.com/a?page=1", "https://example.com/a?page=2"),
+    ("https://example.com/10.1000/xyz", "10.1000/xyz"),
+])
+def test_gold_sources_do_not_match_a_different_source(gold, stored):
+    assert metrics._source_key(gold) != metrics._source_key(stored)

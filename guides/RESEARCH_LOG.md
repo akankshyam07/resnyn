@@ -2,6 +2,50 @@
 
 Findings from the scheduled research passes that steer resnyn's roadmap. Newest first.
 
+## 2026-11-22 (third pass)
+
+Three searches (deep-research benchmarks, citation verification, context management)
+again found nothing from November 2026. The two papers below were not in the log; each
+was read by a fetch subagent, abstract page only. Every roadmap item through phase 5 was
+already ticked, so this pass closed a gap recorded under the phase 5 metrics item.
+
+### CiteCheck: Retrieval-Grounded Detection of LLM Citation Hallucinations in Scientific Text
+<https://arxiv.org/abs/2605.27700> (May 2026, v2 Oct 2026, verified from abstract)
+
+- Finding: candidates are retrieved from scholarly sources, a structured LLM verifier
+  compares the citation with the candidate, and the result is labelled Exact, Minor or
+  Major. On a 982-citation physics benchmark with metadata drift and fabricated
+  references it reaches 88.7 macro-F1 and 88.9% accuracy. The abstract does not name the
+  fields compared, the databases, or whether DOIs or arXiv ids are used.
+- Implication: the comparison step is a model's, so it is not resnyn's to do. What
+  transfers is the unit: a reference is judged as a work, not as a string, and "same work,
+  different spelling" is kept apart from "no such work". resnyn's gold-source recall
+  compared link strings, so the PDF link of a gold paper counted as a miss.
+- Roadmap: cited in the phase 5 metrics item; gold sources now match by arXiv id and DOI,
+  built in this pass.
+
+### Persistent Context Graphs for Efficient Memory Compaction in LLM Agents (ReCAP)
+<https://arxiv.org/abs/2609.40118> (Sep 2026, verified from abstract)
+
+- Finding: attention-derived importance scores and dependency links between messages are
+  kept in a persistent graph; messages are selected per request with no extra model call.
+  Reported against Codex's default compaction: about 95% lower estimated compaction and
+  cold-restoration latency, and about half the historical context per call on
+  SWE-Together at comparable quality. The abstract says nothing about ids or handles to
+  external state.
+- Implication: host-side, and it needs attention scores resnyn never sees. The dependency
+  links are the part with an analogue: the ledger already links claims to passages and
+  documents, so `get_run` is the dependency graph a host can restore from. Nothing to build.
+- Roadmap: no change.
+
+### Not opened (unverified, from search snippets only)
+
+- CiteAudit (<https://arxiv.org/abs/2602.23452>): benchmark for hallucinated-reference
+  detection. DRACO (<https://arxiv.org/abs/2602.11685>), DeepSearchQA
+  (<https://arxiv.org/abs/2601.20975>): deep research task sets from early 2026.
+- Adaptive Consistency Graph (2609.32754), Memory Control Signals (2609.27286): context
+  management, host-side by their titles.
+
 ## 2026-11-22 (second pass)
 
 Three searches (deep-research report benchmarks, citation verification, Claude Code MCP
