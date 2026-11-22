@@ -4,6 +4,7 @@
     "task": "pgvector-index",
     "question": "Which pgvector index answers queries faster, HNSW or IVFFlat?",
     "playbook": "compare",
+    "host": "",
     "status": "finished",
     "checked": {
       "claims": 4,

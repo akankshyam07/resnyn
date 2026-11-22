@@ -212,13 +212,20 @@ def _traced(run_id: str, tool: str, args: dict[str, Any], action: Any) -> Any:
 
 
 def _host(ctx: Context) -> dict[str, str] | None:
-    """The MCP client's name and version as it announced them, or None if it gave none."""
+    """The MCP client's name and version as it announced them, or None if it gave none.
+
+    "model" is added when RESNYN_HOST_MODEL is set: what the host was asked to use.
+    """
     info = getattr(getattr(ctx.session, "client_params", None), "clientInfo", None)
     if info is None:
         return None
     # The client writes these itself; they are stored short and printed through _plain.
-    return {"name": sanitize_title(info.name or "")[:80],
+    host = {"name": sanitize_title(info.name or "")[:80],
             "version": sanitize_title(info.version or "")[:40]}
+    # MCP clients don't announce their model; `resnyn bench --model` passes it by environment.
+    if config.HOST_MODEL:
+        host["model"] = sanitize_title(config.HOST_MODEL)[:80]
+    return host
 
 
 @mcp.tool()

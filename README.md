@@ -152,6 +152,7 @@ resnyn render <run_id> --format pdf -o report.pdf     # prints the HTML page wit
 resnyn replay <run_id>               # re-drive the run's trace offline; exit status 1 if the ledger differs
 resnyn eval                          # score recent runs from their ledgers; Markdown table per playbook
 resnyn eval --tasks tasks.jsonl      # only runs answering a task set; adds gold-source recall and answer match
+resnyn eval --by host                # one column per host agent (MCP client, plus the model bench was given) instead of per playbook
 resnyn bench --tasks tasks.jsonl     # drive `claude -p` through each task, then score the runs (--host codex for `codex exec`)
 resnyn doctor                        # same checks as the doctor tool; exit status 1 if not ready
 ```
@@ -167,7 +168,11 @@ answers and gold sources stay behind for scoring. Claude Code is allowed the res
 plus its own WebSearch and WebFetch and nothing else; Codex runs in its read-only sandbox.
 `--playbook`, `--model`, `--timeout` (seconds per task, default 1800) and `--limit` narrow
 a pass. Exit status 1 means some task ended without a finished run. Each run's manifest
-records the MCP client that drove it (`host`: name and version).
+records the MCP client that drove it (`host`: name and version). Clients don't announce
+their model, so `bench --model M` passes it to the server as `RESNYN_HOST_MODEL` and it is
+stored beside the name: a label for `resnyn eval --by host`, never a model resnyn calls.
+To compare two hosts, run the same task set once per host and then `resnyn eval --tasks
+tasks.jsonl --by host`; the output says how many questions every host has a run for.
 
 `replay` repeats every recorded call that changed the run into a scratch copy, using
 only the fetch cache (no network), and compares the result with the run's ledger. A
@@ -186,7 +191,7 @@ recorded, so installing the `extract` extra later does not make old runs look ch
 | 2 | Run directories, evidence ledger, quote checks, free sources *(core done)*, offline replay |
 | 3 | Playbooks as MCP prompts, a Claude Code skill and Codex `AGENTS.md` guidance *(done)* |
 | 4 | `resnyn` CLI (`inspect`, `render`, `replay`, `eval`, `doctor`) and claim-linked reports (MD / JSON / HTML core, DOCX extra, PDF through an installed Chromium-family browser) *done*; Notion renderer and report profiles to come |
-| 5 | Metrics from ledgers and playbook comparison (`resnyn eval`) *done*; offline smoke set of recorded runs in CI *done*; headless Claude Code / Codex runner (`resnyn bench`) *done*; side-by-side host comparison to come |
+| 5 | Metrics from ledgers and playbook comparison (`resnyn eval`) *done*; offline smoke set of recorded runs in CI *done*; headless Claude Code / Codex runner (`resnyn bench`) *done*; side-by-side host comparison (`resnyn eval --by host`) *done* |
 | 6 | Optional: memory as a corpus of past evidence |
 
 ## Development

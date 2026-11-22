@@ -338,9 +338,18 @@ Each phase ends with a working, tested project and a changelog entry.
   canonicalisation), and a task cannot list alternative gold passages.
 - [x] Compare playbooks side by side; a Markdown summary for PRs. `resnyn eval` prints
   Markdown tables of per-playbook means and a per-run table; `--json` for the data.
-- [ ] Compare hosts side by side. The manifest records the MCP client since the runner
-  shipped (`host`); `resnyn eval` still groups by playbook only, and the client name does
-  not say which model the host used.
+- [x] Compare hosts side by side. `resnyn eval --by host` prints one column of means per
+  host in place of one per playbook; `--json` carries both groupings (`by_playbook`,
+  `by_host`), and the per-run table names each run's host. A host is the MCP client name
+  from the manifest, with the model in brackets when one is known. MCP clients do not
+  announce their model, so `resnyn bench --model M` hands it to the server it starts as
+  `RESNYN_HOST_MODEL` and `start_run` stores it in the manifest: a label saying what the
+  agent was asked to use, which resnyn neither calls nor verifies. Client versions are
+  kept in the manifest but do not split the columns. Whenever there are two or more
+  columns, the output says how many questions have a run in every one, because a mean
+  over different questions compares the questions, not the hosts. Runs from before the
+  manifest kept the client fall under `-`. Not done: a paired per-question table, and
+  recording the model of a run that `bench` did not start or started without `--model`.
 - [x] A small offline smoke set in CI using recorded traces (no network, no agent).
   `tests/smoke/` holds one finished run exactly as the MCP tools wrote it (an HTML page, a
   syndicated near-duplicate, host-supplied text, a typography-folded quote, a

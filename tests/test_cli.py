@@ -205,7 +205,36 @@ def test_eval_prints_markdown_and_notices_a_changed_source(finished_run, capsys)
     assert "| metric | compare (1) | iterative (1) |" in out
     assert "| quote_validity | 0 | n/a |" in out and "| single_source_sections | 1 | n/a |" in out
     assert "## Self-reported by the host" in out and "not a score" in out
-    assert f"| {open_run.id} | iterative | open | - | n/a | n/a | n/a | n/a | n/a |" in out
+    assert f"| {open_run.id} | iterative | - | open | - | n/a | n/a | n/a | n/a | n/a |" in out
+    assert "0 of 2 questions have a run in every playbook column" in out
+
+
+def test_eval_compares_hosts_side_by_side(finished_run, capsys):
+    """Grouped by the client in the manifest, plus the model the runner recorded."""
+    store._open_runs.clear()
+    hosts = [{"name": "claude-code", "version": "2.1", "model": "haiku"},
+             {"name": "codex|mcp\x1b[2J", "version": "0.9"}]
+    for host in hosts:
+        run = store.Run.create(" PGVECTOR or pinecone? ", "compare", host=host)
+        report.render(run, "t", [{"heading": "h", "body": "b"}], "s")
+    assert cli.main(["eval", "--by", "host"]) == 0
+    out = capsys.readouterr().out
+    # The fixture's run has no client on record; an older manifest has no "host" key at all.
+    assert "| metric | - (1) | claude-code (haiku) (1) | codex\\|mcp [2J (1) |" in out
+    assert "Means per host." in out and "\x1b" not in out
+    assert "1 of 1 questions have a run in every host column" in out
+    assert f"| {finished_run.id} | compare | - | finished | - | 1 |" in out
+
+    manifest = finished_run.path / "manifest.json"
+    data = json.loads(manifest.read_text())
+    del data["host"]
+    manifest.write_text(json.dumps(data))
+    store._open_runs.clear()
+    assert cli.main(["eval", "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert set(result["by_host"]) == {"-", "claude-code (haiku)", "codex|mcp\x1b[2J"}
+    assert result["by_host"]["-"]["checked"]["claims"] == 2.0
+    assert set(result["by_playbook"]) == {"compare"}
 
 
 def test_eval_reports_bad_task_files_and_empty_selections(tmp_path, capsys):
@@ -218,6 +247,8 @@ def test_eval_reports_bad_task_files_and_empty_selections(tmp_path, capsys):
 
 
 def test_bench_drives_the_host_per_task_and_scores_its_runs(tmp_path, capsys):
+    from resnyn.runs import runner
+
     store._open_runs.clear()
     tasks = tmp_path / "tasks.jsonl"
     tasks.write_text(json.dumps({"id": "a", "question": "Is HNSW fast?",
@@ -248,6 +279,8 @@ def test_bench_drives_the_host_per_task_and_scores_its_runs(tmp_path, capsys):
     server = json.loads(argv[argv.index("--mcp-config") + 1])["mcpServers"]["resnyn"]
     assert server["args"] == ["-m", "resnyn"]
     assert server["env"]["RESNYN_RUNS_DIR"] == str(store.runs_dir().resolve())
+    assert server["env"]["RESNYN_HOST_MODEL"] == "haiku"
+    assert "RESNYN_HOST_MODEL" not in runner.command("claude")[3]
     assert argv[argv.index("--allowedTools") + 1] == "mcp__resnyn,WebSearch,WebFetch"
     # Only the question reaches the agent; the answer key stays with the scorer.
     assert 'playbook "survey"' in prompt and "Is HNSW fast?" in prompt

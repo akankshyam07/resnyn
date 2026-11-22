@@ -454,6 +454,11 @@ async def test_full_run_through_mcp_client(runs_dir):
         state = await call(client, "get_run", {"run_id": run_id})
         assert state["claims"][0]["verdict"] == "supported"
         assert (await call(client, "list_runs", {}))[0]["run_id"] == run_id
+        # resnyn bench --model reaches the server as a label; the client can't announce it.
+        with patch("resnyn.config.HOST_MODEL", "haiku"):
+            labelled = await call(client, "start_run", {"question": "Which model?"})
+        host = json.loads((Path(labelled["run_dir"]) / "manifest.json").read_text())["host"]
+        assert host["model"] == "haiku"
 
         done = await call(client, "finish_run", {
             "run_id": run_id, "title": "Pgvector speed",

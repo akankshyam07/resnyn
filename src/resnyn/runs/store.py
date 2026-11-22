@@ -90,8 +90,8 @@ class Run:
         they are stored so every verdict and the final report can be checked against them.
         A run created under an explicit `root` (replay's scratch directory) is not
         registered, so Run.open never returns it in place of a real run with the same id.
-        `host` is the MCP client's own name and version, kept so runs can be compared by
-        the agent that drove them.
+        `host` is the MCP client's own name and version (and the model it was asked to
+        use, when known), kept so runs can be compared by the agent that drove them.
         """
         question = question.strip()
         if not question:

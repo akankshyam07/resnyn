@@ -3,7 +3,7 @@
     resnyn inspect [run_id]     list runs, or show one run's sources, claims and trace
     resnyn render <run_id>      rebuild a finished run's report (md, json, html, docx, pdf)
     resnyn replay <run_id>      re-drive a run's trace offline, report ledger differences
-    resnyn eval [run_id ...]    score runs from their ledgers, compared by playbook
+    resnyn eval [run_id ...]    score runs from their ledgers, compared by playbook or host
     resnyn bench --tasks FILE   drive claude or codex headless through a task set, then eval
     resnyn doctor               the doctor tool's checks, exit status 1 if not ready
 
@@ -174,13 +174,15 @@ def _replay(run: Run, as_json: bool) -> int:
     return 0 if result["identical"] else 1
 
 
-def _eval(run_ids: list[str], tasks_file: str, limit: int, as_json: bool) -> int:
-    """Score runs from their ledgers and print a Markdown comparison by playbook.
+def _eval(run_ids: list[str], tasks_file: str, limit: int, as_json: bool,
+          by: str = "playbook") -> int:
+    """Score runs from their ledgers and print a Markdown comparison by playbook or host.
 
     Without run ids the most recent `limit` runs are scored; with a task set, only those
     answering one of its questions.
     """
     from resnyn.runs import metrics
+    from resnyn.runs.text import normalise
 
     tasks = metrics.load_tasks(Path(tasks_file).expanduser()) if tasks_file else []
     scores = []
@@ -191,21 +193,21 @@ def _eval(run_ids: list[str], tasks_file: str, limit: int, as_json: bool) -> int
             scores.append(metrics.score(run, task))
     if not scores:
         raise RunError("no runs to score")
-    groups: dict[str, list[dict[str, Any]]] = {}
-    for s in scores:
-        groups.setdefault(s["playbook"] or "-", []).append(s)
     answered = {s["task"] for s in scores}
-    result = {
-        "runs": scores,
-        "by_playbook": {p: {"runs": len(g), **metrics.mean_scores(g)}
-                        for p, g in sorted(groups.items())},
-        "tasks_without_run": [t["id"] for t in tasks if t["id"] not in answered],
-    }
+    result: dict[str, Any] = {"runs": scores}
+    grouped: dict[str, dict[str, list[dict[str, Any]]]] = {}
+    for key in ("playbook", "host"):
+        groups = grouped.setdefault(key, {})
+        for s in scores:
+            groups.setdefault(s[key] or "-", []).append(s)
+        result[f"by_{key}"] = {name: {"runs": len(g), **metrics.mean_scores(g)}
+                               for name, g in sorted(groups.items())}
+    result["tasks_without_run"] = [t["id"] for t in tasks if t["id"] not in answered]
     if as_json:
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return 0
 
-    means = result["by_playbook"]
+    means = result[f"by_{by}"]
     notes = {
         "checked": ("Checked by resnyn", "Re-derived from the stored files; no model involved."),
         "self_reported": ("Self-reported by the host", "The host's verdicts on its own "
@@ -213,18 +215,24 @@ def _eval(run_ids: list[str], tasks_file: str, limit: int, as_json: bool) -> int
     }
     print(f"# resnyn eval: {len(scores)} run{'s' if len(scores) != 1 else ''}")
     for group in metrics.GROUPS:
-        print(f"\n## {notes[group][0]}\n\n{notes[group][1]} Means per playbook.\n")
+        print(f"\n## {notes[group][0]}\n\n{notes[group][1]} Means per {by}.\n")
         print(_row(["metric", *(f"{p} ({m['runs']})" for p, m in means.items())]))
         print(_row(["---"] * (len(means) + 1)))
         for key in scores[0][group]:
             print(_row([key, *(_value(m[group][key]) for m in means.values())]))
+    if len(means) > 1:
+        # A mean over different questions says more about the questions than the group.
+        asked = [{normalise(s["question"]) for s in g} for g in grouped[by].values()]
+        print(f"\n{len(set.intersection(*asked))} of {len(set.union(*asked))} questions have "
+              f"a run in every {by} column; the means cover all runs, so they compare "
+              "like with like only where those numbers match.")
     print("\n## Runs\n")
-    print(_row(["run", "playbook", "status", "task", "quote validity", "uncited sentences",
-                "supported", "partial", "unsupported"]))
-    print(_row(["---"] * 9))
+    print(_row(["run", "playbook", "host", "status", "task", "quote validity",
+                "uncited sentences", "supported", "partial", "unsupported"]))
+    print(_row(["---"] * 10))
     for s in scores:
         checked, verdicts = s["checked"], s["self_reported"]
-        print(_row([s["run_id"], s["playbook"], s["status"], s["task"] or "-",
+        print(_row([s["run_id"], s["playbook"], s["host"] or "-", s["status"], s["task"] or "-",
                     _value(checked["quote_validity"]), _value(checked["uncited_sentence_rate"]),
                     *(_value(verdicts[v]) for v in store.VERDICTS)]))
     if result["tasks_without_run"]:
@@ -324,12 +332,16 @@ def _parser() -> argparse.ArgumentParser:
     replay.add_argument("--json", action="store_true", help="machine-readable output")
 
     evaluate = commands.add_parser(
-        "eval", help="score runs from their ledgers and compare playbooks (Markdown)")
+        "eval", help="score runs from their ledgers and compare playbooks or hosts (Markdown)")
     evaluate.add_argument("run_ids", nargs="*", metavar="run_id",
                           help="omit to score recent runs")
     evaluate.add_argument("--tasks", default="", metavar="FILE",
                           help="JSONL task set: question, optional reference_answer and "
                                "gold_sources; runs are matched to tasks by question")
+    evaluate.add_argument("--by", choices=["playbook", "host"], default="playbook",
+                          help="one column of means per playbook (default) or per host: the "
+                               "MCP client that drove the run, with the model when resnyn "
+                               "bench --model recorded one")
     evaluate.add_argument("--limit", type=int, default=20,
                           help="recent runs to consider when none are named (default 20)")
     evaluate.add_argument("--json", action="store_true", help="machine-readable output")
@@ -364,7 +376,8 @@ def main(argv: list[str] | None = None) -> int:
             return _bench(args.tasks, args.host, args.playbook, max(1.0, args.timeout),
                           args.model, max(0, args.limit), args.json)
         if args.command == "eval":
-            return _eval(args.run_ids, args.tasks, max(1, min(args.limit, 200)), args.json)
+            return _eval(args.run_ids, args.tasks, max(1, min(args.limit, 200)), args.json,
+                         args.by)
         if args.command == "replay":
             return _replay(Run.open(args.run_id), args.json)
         if args.command == "render":

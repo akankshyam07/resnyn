@@ -51,6 +51,17 @@ def task_for(run: Run, tasks: list[dict[str, Any]]) -> dict[str, Any] | None:
     return next((t for t in tasks if textutil.normalise(str(t["question"])) == question), None)
 
 
+def host_label(manifest: dict[str, Any]) -> str:
+    """The agent that drove a run: its MCP client name, plus the model when one was recorded.
+
+    Empty for runs from before the manifest kept the client. The model is the one `resnyn
+    bench --model` asked for, not something resnyn verified.
+    """
+    host = manifest.get("host") or {}
+    name, model = str(host.get("name") or ""), str(host.get("model") or "")
+    return f"{name} ({model})" if name and model else name or model
+
+
 def score(run: Run, task: dict[str, Any] | None = None) -> dict[str, Any]:
     """Metrics of one run; every rate is None when it has nothing to divide by.
 
@@ -85,6 +96,7 @@ def score(run: Run, task: dict[str, Any] | None = None) -> dict[str, Any]:
         "task": task.get("id"),
         "question": manifest["question"],
         "playbook": manifest.get("playbook", ""),
+        "host": host_label(manifest),
         "status": manifest["status"],
         "checked": {
             "claims": len(claims),

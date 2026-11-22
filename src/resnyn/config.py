@@ -21,6 +21,9 @@ YOUTUBE_API_KEY: str = _optional("YOUTUBE_API_KEY")
 # ── Runs ──────────────────────────────────────────────────────────────────────
 # Every research run gets a directory here: manifest, trace, evidence ledger, report.
 RUNS_DIR: str = _optional("RESNYN_RUNS_DIR", "~/.resnyn/runs")
+# A label only: the model `resnyn bench --model` asked the host agent to use, stored in each
+# run's manifest so runs can be compared by host. resnyn never calls it.
+HOST_MODEL: str = _optional("RESNYN_HOST_MODEL")
 
 # ── Fetch cache ───────────────────────────────────────────────────────────────
 # fetch keeps every response body here. Online, a cached page is reused until it is
