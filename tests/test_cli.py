@@ -1,6 +1,7 @@
 """Tests for the resnyn command: inspect, render and doctor read runs without changing them."""
 
 import json
+import subprocess
 from pathlib import Path
 from unittest.mock import patch
 
@@ -214,3 +215,82 @@ def test_eval_reports_bad_task_files_and_empty_selections(tmp_path, capsys):
     assert "tasks.jsonl:1" in capsys.readouterr().err
     assert cli.main(["eval"]) == 2
     assert "no runs to score" in capsys.readouterr().err
+
+
+def test_bench_drives_the_host_per_task_and_scores_its_runs(tmp_path, capsys):
+    store._open_runs.clear()
+    tasks = tmp_path / "tasks.jsonl"
+    tasks.write_text(json.dumps({"id": "a", "question": "Is HNSW fast?",
+                                 "reference_answer": "secret", "gold_sources": ["https://g.example"]})
+                     + "\n" + json.dumps({"id": "b", "question": "never started"}) + "\n")
+    seen = []
+
+    def agent(argv, stdin, cwd, timeout):
+        """Stand in for the agent: start (and finish) a run for the first task only."""
+        seen.append((argv, stdin, list(Path(cwd).iterdir()), timeout))
+        if "Is HNSW fast?" in stdin:
+            run = store.Run.create(" is hnsw FAST? ", "survey")
+            report.render(run, "t", [{"heading": "h", "body": "b"}], "s")
+            return 0, "done"
+        return 3, "not signed in\x1b[2J"
+
+    with patch("resnyn.runs.runner._spawn", side_effect=agent):
+        assert cli.main(["bench", "--tasks", str(tasks), "--playbook", "survey",
+                         "--model", "haiku", "--timeout", "60"]) == 1
+    captured = capsys.readouterr()
+    assert "| metric | survey (1) |" in captured.out and "| a |" in captured.out
+    assert "[finished]" in captured.err and "no run  [no run]" in captured.err
+    assert "not signed in" in captured.err and "\x1b" not in captured.err
+
+    argv, prompt, cwd_files, timeout = seen[0]
+    assert argv[:2] == ["claude", "-p"] and argv[-2:] == ["--model", "haiku"]
+    assert "--strict-mcp-config" in argv and timeout == 60 and cwd_files == []
+    server = json.loads(argv[argv.index("--mcp-config") + 1])["mcpServers"]["resnyn"]
+    assert server["args"] == ["-m", "resnyn"]
+    assert server["env"]["RESNYN_RUNS_DIR"] == str(store.runs_dir().resolve())
+    assert argv[argv.index("--allowedTools") + 1] == "mcp__resnyn,WebSearch,WebFetch"
+    # Only the question reaches the agent; the answer key stays with the scorer.
+    assert 'playbook "survey"' in prompt and "Is HNSW fast?" in prompt
+    assert "secret" not in prompt and "g.example" not in prompt
+
+
+def test_bench_json_codex_command_and_failures(tmp_path, capsys):
+    from resnyn.runs import runner
+
+    store._open_runs.clear()
+    tasks = tmp_path / "tasks.jsonl"
+    tasks.write_text('{"question": "slow one"}\n')
+    argv = runner.command("codex", "o9")
+    assert argv[:2] == ["codex", "exec"] and argv[-3:] == ["--model", "o9", "-"]
+    assert 'mcp_servers.resnyn.args=["-m", "resnyn"]' in argv
+    assert any(a.startswith("mcp_servers.resnyn.env={RESNYN_RUNS_DIR = \"/") for a in argv)
+
+    with patch("resnyn.runs.runner._spawn",
+               side_effect=subprocess.TimeoutExpired("codex", 5)):
+        assert cli.main(["bench", "--tasks", str(tasks), "--host", "codex", "--json"]) == 1
+    result = json.loads(capsys.readouterr().out)
+    assert result["host"] == "codex" and result["runs"] == []
+    assert result["tasks"][0]["exit"] is None and "timed out" in result["tasks"][0]["error"]
+
+    with patch("resnyn.runs.runner.subprocess.Popen", side_effect=FileNotFoundError("codex")):
+        assert cli.main(["bench", "--tasks", str(tasks), "--host", "codex"]) == 2
+    assert "codex is not on PATH" in capsys.readouterr().err
+    assert cli.main(["bench", "--tasks", str(tasks), "--playbook", "nope"]) == 2
+
+
+def test_bench_timeout_kills_the_agent_and_what_it_started(tmp_path):
+    import sys
+    import time
+
+    from resnyn.runs import runner
+
+    assert runner._spawn([sys.executable, "-c", "import sys; print(sys.stdin.read()); sys.exit(4)"],
+                         "hello", str(tmp_path), 30) == (4, "hello\n")
+    # The child of the agent inherits its output pipes, as an MCP server would.
+    agent = ("import subprocess, sys, time; "
+             "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)']); "
+             "time.sleep(30)")
+    started = time.monotonic()
+    with pytest.raises(subprocess.TimeoutExpired):
+        runner._spawn([sys.executable, "-c", agent], "", str(tmp_path), 1)
+    assert time.monotonic() - started < 15

@@ -83,13 +83,15 @@ class Run:
 
     @classmethod
     def create(cls, question: str, playbook: str, constraints: list[str] | None = None,
-               root: Path | None = None) -> "Run":
+               root: Path | None = None, host: dict[str, str] | None = None) -> "Run":
         """Create a new run directory for `question`.
 
         `constraints` are the user's hard requirements (date range, region, source types…);
         they are stored so every verdict and the final report can be checked against them.
         A run created under an explicit `root` (replay's scratch directory) is not
         registered, so Run.open never returns it in place of a real run with the same id.
+        `host` is the MCP client's own name and version, kept so runs can be compared by
+        the agent that drove them.
         """
         question = question.strip()
         if not question:
@@ -113,6 +115,7 @@ class Run:
             "created_at": _now(),
             "finished_at": None,
             "resnyn_version": _version(),
+            "host": host,
         }
         _write_json_atomic(path / "manifest.json", manifest)
         _write_json_atomic(path / "ledger.json", {

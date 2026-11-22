@@ -10,7 +10,7 @@ import os
 import time
 from typing import Any
 
-from fastmcp import FastMCP
+from fastmcp import Context, FastMCP
 from fastmcp.exceptions import ToolError
 
 from resnyn import config
@@ -211,9 +211,20 @@ def _traced(run_id: str, tool: str, args: dict[str, Any], action: Any) -> Any:
     return result
 
 
+def _host(ctx: Context) -> dict[str, str] | None:
+    """The MCP client's name and version as it announced them, or None if it gave none."""
+    info = getattr(getattr(ctx.session, "client_params", None), "clientInfo", None)
+    if info is None:
+        return None
+    # The client writes these itself; they are stored short and printed through _plain.
+    return {"name": sanitize_title(info.name or "")[:80],
+            "version": sanitize_title(info.version or "")[:40]}
+
+
 @mcp.tool()
 def start_run(
-    question: str, playbook: str = "iterative", constraints: list[str] | None = None
+    ctx: Context, question: str, playbook: str = "iterative",
+    constraints: list[str] | None = None,
 ) -> StartRunResult:
     """
     Start a research run and get the playbook to follow. Call this first.
@@ -232,7 +243,7 @@ def start_run(
         raise ToolError(f"unknown playbook {playbook!r}; choose from {', '.join(PLAYBOOKS)}")
     started = time.monotonic()
     try:
-        run = Run.create(question, playbook, constraints)
+        run = Run.create(question, playbook, constraints, host=_host(ctx))
     except RunError as exc:
         raise ToolError(str(exc)) from exc
     result = {"run_id": run.id, "run_dir": str(run.path), "playbook": playbook_text(playbook)}

@@ -1,6 +1,7 @@
 """Tests for research runs: text helpers, evidence ledger, report rendering and MCP tools."""
 
 import json
+from pathlib import Path
 from unittest.mock import patch
 
 import httpx
@@ -415,6 +416,9 @@ async def test_full_run_through_mcp_client(runs_dir):
             "question": "Is pgvector fast?", "playbook": "iterative"})
         run_id = started["run_id"]
         assert "check_sufficiency" in started["playbook"]
+        # The client's own name is kept, so runs can be compared by host.
+        host = json.loads((Path(started["run_dir"]) / "manifest.json").read_text())["host"]
+        assert host["name"] and set(host) == {"name", "version"}
 
         await client.call_tool("set_outline", {"run_id": run_id, "sections": [
             {"id": "perf", "heading": "Performance"}]})

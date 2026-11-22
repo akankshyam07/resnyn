@@ -301,8 +301,19 @@ Each phase ends with a working, tested project and a changelog entry.
 - [x] Task-set format (JSONL, one task per line: `question`, optional `id`,
   `reference_answer` and `gold_sources`). `resnyn eval --tasks FILE` matches runs to
   tasks by question (case and whitespace folded) and lists tasks no run answered.
-- [ ] Runner that drives the host agent headless (`claude -p`, `codex exec`) through
-  resnyn, so evaluation uses your existing agent plan, not separate API keys.
+- [x] Runner that drives the host agent headless (`claude -p`, `codex exec`) through
+  resnyn, so evaluation uses your existing agent plan, not separate API keys. `resnyn
+  bench --tasks FILE [--host claude|codex] [--playbook P] [--model M]` starts the agent
+  once per task in an empty directory, with this interpreter's resnyn as its only MCP
+  server (same runs and cache directories), sends the prompt on stdin, and afterwards
+  finds the run by its question and prints the `resnyn eval` tables. Only the question
+  reaches the agent, so a task's reference answer and gold sources cannot leak into the
+  run. Claude Code gets the resnyn tools, WebSearch and WebFetch and no others
+  (`--strict-mcp-config`, `--allowedTools`); Codex runs under `--sandbox read-only`. A
+  task that times out or ends without `finish_run` is reported and its open run is still
+  scored; exit status 1 says so. `start_run` now stores the MCP client's announced name
+  and version in the manifest (`host`), for every run, headless or not. Tasks run one
+  after another; nothing retries a failed task or skips tasks that already have a run.
 - [x] Metrics from ledgers (`runs/metrics.py`, `resnyn eval`): quote validity, verdict-supported rate, unsupported-claim rate,
   gold-source recall, source diversity, tool calls, wall-clock. Answer accuracy where a
   reference answer exists. Also: the `partial` rate on its own (DeepWeb-Bench, arXiv
@@ -327,8 +338,9 @@ Each phase ends with a working, tested project and a changelog entry.
   canonicalisation), and a task cannot list alternative gold passages.
 - [x] Compare playbooks side by side; a Markdown summary for PRs. `resnyn eval` prints
   Markdown tables of per-playbook means and a per-run table; `--json` for the data.
-- [ ] Compare hosts side by side. The manifest does not record which host agent drove a
-  run; the headless runner is where that becomes known.
+- [ ] Compare hosts side by side. The manifest records the MCP client since the runner
+  shipped (`host`); `resnyn eval` still groups by playbook only, and the client name does
+  not say which model the host used.
 - [x] A small offline smoke set in CI using recorded traces (no network, no agent).
   `tests/smoke/` holds one finished run exactly as the MCP tools wrote it (an HTML page, a
   syndicated near-duplicate, host-supplied text, a typography-folded quote, a

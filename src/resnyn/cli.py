@@ -4,10 +4,12 @@
     resnyn render <run_id>      rebuild a finished run's report (md, json, html, docx, pdf)
     resnyn replay <run_id>      re-drive a run's trace offline, report ledger differences
     resnyn eval [run_id ...]    score runs from their ledgers, compared by playbook
+    resnyn bench --tasks FILE   drive claude or codex headless through a task set, then eval
     resnyn doctor               the doctor tool's checks, exit status 1 if not ready
 
 Read-only: nothing here changes a run or appends to its trace. Like the server, it makes
-no model calls.
+no model calls. `bench` starts a host agent, which makes new runs through its own resnyn
+server; the command itself only reads them afterwards.
 """
 
 import argparse
@@ -78,6 +80,9 @@ def _inspect(run: Run, verdict: str, as_json: bool) -> int:
           + (f" · finished {manifest['finished_at']}" if manifest.get("finished_at") else ""))
     if manifest.get("constraints"):
         print(f"Constraints: {_plain('; '.join(manifest['constraints']))}")
+    if manifest.get("host"):
+        print(f"Host: {_plain(manifest['host'].get('name'))} "
+              f"{_plain(manifest['host'].get('version'))}")
     print(f"Directory: {run.path}")
 
     cited = {e["doc_id"] for c in ledger["claims"] for e in c["evidence"]}
@@ -227,6 +232,44 @@ def _eval(run_ids: list[str], tasks_file: str, limit: int, as_json: bool) -> int
     return 0
 
 
+def _bench(tasks_file: str, host: str, playbook: str, timeout: float, model: str,
+           limit: int, as_json: bool) -> int:
+    """Run the host agent headless on each task, then score the runs it finished or left.
+
+    Exit status 1 when any task ended without a finished run.
+    """
+    from resnyn.runs import metrics, runner
+    from resnyn.runs.playbooks import PLAYBOOKS
+
+    if playbook not in PLAYBOOKS:
+        raise RunError(f"unknown playbook {playbook!r}; choose from {', '.join(PLAYBOOKS)}")
+    tasks = metrics.load_tasks(Path(tasks_file).expanduser())
+    tasks = tasks[:limit] if limit else tasks
+    if not tasks:
+        raise RunError(f"{tasks_file} holds no tasks")
+    results = []
+    for number, task in enumerate(tasks, 1):
+        if not as_json:
+            print(f"[{number}/{len(tasks)}] {_plain(task['id'])}: {host} is researching "
+                  f"{_plain(task['question'], 70)}", file=sys.stderr, flush=True)
+        result = runner.run_task(task, host, playbook, timeout, model)
+        results.append(result)
+        if not as_json:
+            print(f"    {result['run_id'] or 'no run'}  [{result['status']}]  "
+                  f"{result['seconds']:g} s"
+                  + (f"  {_plain(result['error'], 300)}" if result["error"] else ""),
+                  file=sys.stderr, flush=True)
+    run_ids = [r["run_id"] for r in results if r["run_id"]]
+    if as_json:
+        scores = [metrics.score(Run.open(run_id), metrics.task_for(Run.open(run_id), tasks))
+                  for run_id in run_ids]
+        print(json.dumps({"host": host, "playbook": playbook, "model": model,
+                          "tasks": results, "runs": scores}, indent=2, ensure_ascii=False))
+    elif run_ids:
+        _eval(run_ids, tasks_file, len(run_ids), False)
+    return 0 if all(r["status"] == "finished" for r in results) else 1
+
+
 def _value(value: Any) -> str:
     """A metric for a table cell: n/a when it had nothing to divide by."""
     if value is None:
@@ -291,6 +334,21 @@ def _parser() -> argparse.ArgumentParser:
                           help="recent runs to consider when none are named (default 20)")
     evaluate.add_argument("--json", action="store_true", help="machine-readable output")
 
+    bench = commands.add_parser(
+        "bench", help="drive a host agent headless through a task set, then score the runs",
+        description="Starts the agent once per task, in an empty directory, with this "
+                    "resnyn as its only MCP server. The agent runs on the plan it is signed "
+                    "in to; resnyn calls no model. Only the question reaches the agent.")
+    bench.add_argument("--tasks", required=True, metavar="FILE", help="JSONL task set, as for eval")
+    bench.add_argument("--host", choices=["claude", "codex"], default="claude",
+                       help="claude -p or codex exec (default claude)")
+    bench.add_argument("--playbook", default="iterative", help="playbook every task uses")
+    bench.add_argument("--model", default="", help="passed to the agent's --model")
+    bench.add_argument("--timeout", type=float, default=1800,
+                       help="seconds allowed per task (default 1800)")
+    bench.add_argument("--limit", type=int, default=0, help="only the first N tasks")
+    bench.add_argument("--json", action="store_true", help="machine-readable output")
+
     doctor = commands.add_parser("doctor", help="check configuration")
     doctor.add_argument("--json", action="store_true", help="machine-readable output")
     return parser
@@ -302,6 +360,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "doctor":
             return _doctor(args.json)
+        if args.command == "bench":
+            return _bench(args.tasks, args.host, args.playbook, max(1.0, args.timeout),
+                          args.model, max(0, args.limit), args.json)
         if args.command == "eval":
             return _eval(args.run_ids, args.tasks, max(1, min(args.limit, 200)), args.json)
         if args.command == "replay":
