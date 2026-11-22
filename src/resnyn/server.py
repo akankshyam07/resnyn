@@ -15,7 +15,7 @@ from fastmcp.exceptions import ToolError
 
 from resnyn import config
 from resnyn.agent.sanitize import sanitize_title, wrap_untrusted
-from resnyn.runs import report, store
+from resnyn.runs import profiles, report, store
 from resnyn.runs.playbooks import PLAYBOOKS, playbook_text
 from resnyn.runs.results import (
     AddFilesResult,
@@ -231,7 +231,7 @@ def _host(ctx: Context) -> dict[str, str] | None:
 @mcp.tool()
 def start_run(
     ctx: Context, question: str, playbook: str = "iterative",
-    constraints: list[str] | None = None,
+    constraints: list[str] | None = None, profile: str = "",
 ) -> StartRunResult:
     """
     Start a research run and get the playbook to follow. Call this first.
@@ -241,34 +241,50 @@ def start_run(
         playbook:    iterative | survey | fact_check | literature_review | compare.
         constraints: The user's hard requirements, e.g. ["published after 2024",
                      "peer-reviewed only", "EU market"]. Checked when judging claims.
+        profile:     Optional report shape: brief | literature_review | comparison |
+                     fact_check | survey (legacy document shapes: prd | architecture |
+                     security | frontend_spec | feature_ticket). finish_run warns about
+                     profile sections the report lacks.
 
     Returns:
-        {"run_id", "run_dir", "playbook": full instructions to follow}. Pass run_id to
-        every later tool.
+        {"run_id", "run_dir", "playbook": full instructions to follow, "profile":
+         null or {"name", "description", "sections": [{"heading", "purpose"}]}}. Pass
+        run_id to every later tool.
     """
     if playbook not in PLAYBOOKS:
         raise ToolError(f"unknown playbook {playbook!r}; choose from {', '.join(PLAYBOOKS)}")
     started = time.monotonic()
     try:
-        run = Run.create(question, playbook, constraints, host=_host(ctx))
-    except RunError as exc:
+        text = _playbook(playbook, profile)
+        run = Run.create(question, playbook, constraints, host=_host(ctx), profile=profile)
+    except (RunError, ValueError) as exc:
         raise ToolError(str(exc)) from exc
-    result = {"run_id": run.id, "run_dir": str(run.path), "playbook": playbook_text(playbook)}
+    result = {"run_id": run.id, "run_dir": str(run.path), "playbook": text,
+              "profile": profiles.describe(profile) if profile else None}
     run.trace("start_run", {"question": question, "playbook": playbook,
-                            "constraints": constraints}, {"run_id": run.id}, started)
+                            "constraints": constraints, "profile": profile},
+              {"run_id": run.id}, started)
     return result
 
 
+def _playbook(name: str, profile: str) -> str:
+    """Playbook text, with the report profile's section list appended when one is named."""
+    text = playbook_text(name)
+    return f"{text}\n{profiles.profile_text(profile)}" if profile else text
+
+
 @mcp.tool()
-def get_playbook(name: str = "iterative") -> str:
+def get_playbook(name: str = "iterative", profile: str = "") -> str:
     """
     Return a playbook's instructions (same text as the MCP prompt of that name).
 
     Args:
-        name: iterative | survey | fact_check | literature_review | compare.
+        name:    iterative | survey | fact_check | literature_review | compare.
+        profile: A report profile (see start_run) whose section list to append; a run's
+                 profile name is in get_run's manifest.
     """
     try:
-        return playbook_text(name)
+        return _playbook(name, profile)
     except ValueError as exc:
         raise ToolError(str(exc)) from exc
 

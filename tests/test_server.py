@@ -92,13 +92,15 @@ async def test_host_guides_name_only_real_tools_and_every_playbook():
 
     from resnyn import server
     from resnyn.runs.playbooks import PLAYBOOKS
+    from resnyn.runs.profiles import PROFILES
 
     async with Client(server.mcp) as client:
         tools = {t.name for t in await client.list_tools()}
         prompts = {p.name for p in await client.list_prompts()}
     assert prompts == set(PLAYBOOKS)
 
-    allowed = tools | set(PLAYBOOKS) | {"resnyn", "run_id", "constraints", "resnyn_mcp"}
+    allowed = (tools | set(PLAYBOOKS) | set(PROFILES)
+               | {"resnyn", "run_id", "constraints", "resnyn_mcp", "profile"})
     for guide in HOST_GUIDES:
         text = Path(guide).read_text(encoding="utf-8")
         named = {n.replace("-", "_") for n in re.findall(r"`([a-z][a-z_-]+)`", text)}

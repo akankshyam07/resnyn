@@ -40,7 +40,8 @@ PROTOCOL = """\
    explicitly when a point is contested or rests on one source.
 10. `finish_run(run_id, title, summary, sections=[{heading, body}])` and give the user the
     report path, the quality line and any warnings (uncited sentences, single-source
-    sections).
+    sections). If the run has a report profile, its section headings are listed at the
+    end of this text: use them.
 
 `get_run(run_id)` returns compact state at any time — use it after context compaction
 instead of re-fetching sources.

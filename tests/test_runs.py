@@ -469,3 +469,71 @@ async def test_full_run_through_mcp_client(runs_dir):
     tools = [json.loads(line)["tool"] for line in trace]
     assert tools[0] == "start_run" and tools[-1] == "finish_run"
     assert "add_claim" in tools
+
+
+# ── report profiles ──────────────────────────────────────────────────────────
+
+def test_profile_headings_match_folded_and_unknown_profile_expects_nothing():
+    from resnyn.runs import profiles
+
+    written = ["Options", "COMPARISON of the three", "Recommendation: pgvector"]
+    assert profiles.missing_sections("comparison", written) == ["Limitations"]
+    # a whole-word match: "Recommendations" or "Map" alone do not stand in for the heading
+    assert profiles.missing_sections("survey", ["Map", "Gaps", "Where to go deeper?"]) == [
+        "Map of the space"]
+    assert profiles.missing_sections("comparison", []) == [
+        "Options", "Comparison", "Recommendation", "Limitations"]
+    assert profiles.missing_sections("from-a-newer-resnyn", ["Anything"]) == []
+    assert set(profiles.names(True)) == {
+        "prd", "architecture", "security", "frontend_spec", "feature_ticket"}
+    with pytest.raises(ValueError, match="legacy: prd"):
+        profiles.describe("nope")
+
+
+async def test_profile_through_mcp_client(runs_dir):
+    from fastmcp import Client
+    from fastmcp.exceptions import ToolError
+
+    from resnyn.runs import report as report_module
+    from resnyn.runs.store import Run
+    from resnyn.server import mcp
+    from tests.conftest import call
+
+    async with Client(mcp) as client:
+        with pytest.raises(ToolError, match="unknown profile"):
+            await client.call_tool("start_run", {"question": "Q?", "profile": "nope"})
+        assert not list(runs_dir.glob("*")), "a refused start_run must not leave a run behind"
+
+        plain = await call(client, "start_run", {"question": "No profile?"})
+        assert plain["profile"] is None and "Report profile" not in plain["playbook"]
+
+        started = await call(client, "start_run", {
+            "question": "pgvector or Pinecone?", "playbook": "compare", "profile": "comparison"})
+        run_id = started["run_id"]
+        assert [s["heading"] for s in started["profile"]["sections"]] == [
+            "Options", "Comparison", "Recommendation", "Limitations"]
+        assert "## Report profile: comparison" in started["playbook"]
+        text = (await client.call_tool(
+            "get_playbook", {"name": "compare", "profile": "comparison"})).data
+        assert text == started["playbook"]
+
+        done = await call(client, "finish_run", {
+            "run_id": run_id, "title": "T",
+            "sections": [{"heading": "Options", "body": ""},
+                         {"heading": "Recommendation: pgvector", "body": ""}]})
+        assert done["warnings"] == [
+            'profile "comparison" expects a section headed "Comparison"',
+            'profile "comparison" expects a section headed "Limitations"']
+
+    manifest = json.loads((runs_dir / run_id / "manifest.json").read_text())
+    trace = json.loads((runs_dir / run_id / "trace.jsonl").read_text().splitlines()[0])
+    assert manifest["profile"] == "comparison" == trace["args"]["profile"]
+    stored = json.loads((runs_dir / run_id / "report.json").read_text())
+    assert stored["profile"] == {"name": "comparison",
+                                 "missing_sections": ["Comparison", "Limitations"]}
+    # re-rendering reads the profile from the manifest and reaches the same report
+    assert report_module.rerender(Run.open(run_id))[1]["profile"] == stored["profile"]
+    assert "expects a section headed" in report_module.to_markdown(stored)
+    # a report.json written before profiles existed still renders
+    del stored["profile"]
+    assert report_module.to_markdown(stored).startswith("# T")

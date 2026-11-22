@@ -68,7 +68,7 @@ Your agent drives a **run**; resnyn stores everything about it and checks the ev
 
 | Tool | What it does |
 |---|---|
-| `start_run` | creates a run for a question (+ the user's constraints) and returns a playbook |
+| `start_run` | creates a run for a question (+ the user's constraints) and returns a playbook; an optional report `profile` (`brief`, `literature_review`, `comparison`, `fact_check`, `survey`, or a legacy document shape: `prd`, `architecture`, `security`, `frontend_spec`, `feature_ticket`) adds the section headings the report should have |
 | `set_outline` | sub-questions the report must answer; claims attach to them |
 | `search_papers` | OpenAlex, arXiv, Crossref or Semantic Scholar, no key; retries with backoff when throttled |
 | `search_web` | Tavily, only if `TAVILY_API_KEY` is set; otherwise the agent uses its own search |
@@ -82,8 +82,8 @@ Your agent drives a **run**; resnyn stores everything about it and checks the ev
 | `check_sufficiency` | per section: enough supported claims from enough independent sources? |
 | `get_section_evidence` | everything needed to write one section, without re-reading sources |
 | `get_run` / `list_runs` | compact run state (for resuming after context compaction) / recent runs |
-| `finish_run` | renders `report.md` + `report.json` with quoted footnotes, a source list that says which URLs resnyn fetched itself, quality stats and warnings (unknown or unsupported citations, sentences that cite no claim, sections resting on one source). `report.json` links each sentence to its claims, quotes (passage ids and offsets) and sources |
-| `get_playbook` | playbook text, for clients without MCP prompt support |
+| `finish_run` | renders `report.md` + `report.json` with quoted footnotes, a source list that says which URLs resnyn fetched itself, quality stats and warnings (unknown or unsupported citations, sentences that cite no claim, sections resting on one source, sections the run's profile expects but the report lacks). `report.json` links each sentence to its claims, quotes (passage ids and offsets) and sources |
+| `get_playbook` | playbook text, for clients without MCP prompt support; with `profile`, the profile's section list too |
 | `doctor`, `get_research_history` | config check (keys, extras, run directory, fetch cache); v0.1 memory history |
 
 Every tool declares an MCP `outputSchema` (field names, types, nullable fields, the verdict
@@ -250,11 +250,10 @@ src/resnyn/
   server.py      MCP tools; main() runs the server (resnyn-mcp, python -m resnyn)
   cli.py         the read-only `resnyn` command: inspect, render, doctor
   config.py      env loading (no model keys)
-  runs/          run directories, evidence ledger, quote checks, report renderer, playbooks
+  runs/          run directories, evidence ledger, quote checks, report renderer, playbooks, report profiles
   sources/       keyless fetch (HTML / PDF) with a content-addressed cache, local files, scholarly search (arXiv, OpenAlex, Crossref, Semantic Scholar)
   agent/         untrusted-content sanitising, schemas
   tools/         search, deep read, video transcripts, diagram and document renderers, URL safety
-  templates/     v0.1 section definitions per doc type (not used by the renderer)
   memory/        ChromaDB store of past runs
 tests/           pytest suite; tests/smoke is a recorded run and fetch cache replayed offline in CI
 docs/            GitHub Pages site

@@ -83,7 +83,8 @@ class Run:
 
     @classmethod
     def create(cls, question: str, playbook: str, constraints: list[str] | None = None,
-               root: Path | None = None, host: dict[str, str] | None = None) -> "Run":
+               root: Path | None = None, host: dict[str, str] | None = None,
+               profile: str = "") -> "Run":
         """Create a new run directory for `question`.
 
         `constraints` are the user's hard requirements (date range, region, source types…);
@@ -92,6 +93,7 @@ class Run:
         registered, so Run.open never returns it in place of a real run with the same id.
         `host` is the MCP client's own name and version (and the model it was asked to
         use, when known), kept so runs can be compared by the agent that drove them.
+        `profile` names the report profile finish_run checks the section headings against.
         """
         question = question.strip()
         if not question:
@@ -110,6 +112,7 @@ class Run:
             "run_id": run_id,
             "question": question,
             "playbook": playbook,
+            "profile": profile,
             "constraints": [c.strip() for c in constraints or [] if c.strip()],
             "status": "open",
             "created_at": _now(),

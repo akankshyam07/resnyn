@@ -28,11 +28,25 @@ class HistoryEntry(TypedDict):
     summary: str
 
 
+class ProfileSection(TypedDict):
+    """One section a report profile expects."""
+    heading: str
+    purpose: str
+
+
+class Profile(TypedDict):
+    """A report profile: the section headings finish_run will look for."""
+    name: str
+    description: str
+    sections: list[ProfileSection]
+
+
 class StartRunResult(TypedDict):
-    """A new run and the playbook to follow."""
+    """A new run and the playbook to follow. profile is null when none was asked for."""
     run_id: str
     run_dir: str
     playbook: str
+    profile: Profile | None
 
 
 class OutlineSection(TypedDict):
@@ -248,6 +262,12 @@ class ReportSource(TypedDict):
     claims: list[str]
 
 
+class ReportProfile(TypedDict):
+    """The run's report profile and the headings it expects that no section has."""
+    name: str
+    missing_sections: list[str]
+
+
 class Report(TypedDict):
     """report.json: prose -> statements -> claims -> quotes -> sources, plus the checks."""
     schema_version: int
@@ -256,6 +276,7 @@ class Report(TypedDict):
     question: str
     constraints: list[str]
     playbook: str
+    profile: ReportProfile | None
     finished_at: str
     summary: str
     summary_statements: list[ReportStatement]

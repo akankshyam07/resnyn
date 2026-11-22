@@ -17,7 +17,7 @@
       "url": "https://bench.example/pgvector-index-latency",
       "title": "Pgvector index latency, measured",
       "origin": "fetch",
-      "fetched_at": "2026-11-22T08:34:57+00:00",
+      "fetched_at": "2026-11-22T16:13:01+00:00",
       "chars": 1600,
       "passages": 3,
       "sha256": "842ae259b7164103e8996e9312da19fd129c01f56714a74c9f762fafa64c1be2",
@@ -26,14 +26,14 @@
       "content_type": "text/html",
       "extractor": "stdlib",
       "body_sha256": "d7d34a682debc36f98aba23891124d1ec0e84b7ba875fd1d7e788bfebc951f07",
-      "cached_at": "2026-11-22T08:34:57+00:00"
+      "cached_at": "2026-11-22T16:13:01+00:00"
     },
     {
       "id": "d2",
       "url": "https://mirror.example/feeds/pgvector-index-latency.txt",
       "title": "",
       "origin": "fetch",
-      "fetched_at": "2026-11-22T08:34:57+00:00",
+      "fetched_at": "2026-11-22T16:13:01+00:00",
       "chars": 1613,
       "passages": 3,
       "sha256": "8fd1e6108daa34b1a34e366a7e8355564de751a63bd6393fb679af3540484078",
@@ -42,14 +42,14 @@
       "content_type": "text/plain",
       "extractor": "raw",
       "body_sha256": "78aa2f2686ccc81f9731ec1435659cc04a64fbf389e301d4be520d458ba06260",
-      "cached_at": "2026-11-22T08:34:57+00:00"
+      "cached_at": "2026-11-22T16:13:01+00:00"
     },
     {
       "id": "d3",
       "url": "https://forum.example/t/ivfflat-beat-hnsw-for-us",
       "title": "IVFFlat beat HNSW for us",
       "origin": "host",
-      "fetched_at": "2026-11-22T08:34:57+00:00",
+      "fetched_at": "2026-11-22T16:13:01+00:00",
       "chars": 373,
       "passages": 1,
       "sha256": "0fd401f99a2d6173ede65e20d657d54747ecedfe75d4ea78f2eefb6b1b952ada",
@@ -138,7 +138,7 @@
       "contradicts": [],
       "verdict": "supported",
       "verdict_note": "stated directly; d2 is a copy of d1",
-      "created_at": "2026-11-22T08:34:57+00:00"
+      "created_at": "2026-11-22T16:13:01+00:00"
     },
     {
       "id": "c2",
@@ -160,7 +160,7 @@
       "contradicts": [],
       "verdict": "supported",
       "verdict_note": "",
-      "created_at": "2026-11-22T08:34:57+00:00"
+      "created_at": "2026-11-22T16:13:01+00:00"
     },
     {
       "id": "c3",
@@ -184,7 +184,7 @@
       ],
       "verdict": "partial",
       "verdict_note": "one forum report, no method given",
-      "created_at": "2026-11-22T08:34:57+00:00"
+      "created_at": "2026-11-22T16:13:01+00:00"
     },
     {
       "id": "c4",
@@ -206,7 +206,7 @@
       "contradicts": [],
       "verdict": null,
       "verdict_note": "",
-      "created_at": "2026-11-22T08:34:57+00:00"
+      "created_at": "2026-11-22T16:13:01+00:00"
     }
   ],
   "open_questions": [

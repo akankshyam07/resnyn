@@ -294,8 +294,22 @@ Each phase ends with a working, tested project and a changelog entry.
   (near-duplicates collapsed) is flagged. `report.json` stores the uncited sentences and
   source ids per section. These stay warnings: the run is already closed when they
   appear, so a pre-flight check before `finish_run` is the natural follow-up.
-- [ ] Report profiles for research outputs; the old product templates (PRD, architecture,
+- [x] Report profiles for research outputs; the old product templates (PRD, architecture,
   security, frontend spec, feature ticket) move to an optional `legacy` profile set.
+  A profile (`runs/profiles.py`) is a short list of section headings with one line on what
+  each holds: `brief`, `literature_review`, `comparison`, `fact_check` and `survey`.
+  `start_run(profile=...)` stores the name in the manifest and returns the section list,
+  both as data and appended to the playbook text (`get_playbook(name, profile)` returns
+  the same text after context compaction). `finish_run` warns about each expected heading
+  no section carries and `report.json` lists them under `profile`; headings are compared
+  whole-word with case and punctuation folded, so "Recommendation: pgvector" counts.
+  Motivation: FINDER (arXiv 2512.01948) scores deep research reports against checklists
+  that standardise report structure, and structure is the one checklist dimension that
+  can be checked without a model. The five v0.1 templates survive as legacy profiles with
+  their headings only; `src/resnyn/templates/`, whose per-section prompts fed the deleted
+  server-side writer and which nothing imported, is removed. A profile is opt-in and only
+  warns: extra sections are allowed and nothing is rejected. Not done: a default profile
+  per playbook, and a profile-conformance column in `resnyn eval`.
 
 ### Phase 5: Evaluation
 - [x] Task-set format (JSONL, one task per line: `question`, optional `id`,

@@ -76,7 +76,9 @@ def _inspect(run: Run, verdict: str, as_json: bool) -> int:
 
     print(f"Run {run.id}  [{manifest['status']}]")
     print(f"Question: {_plain(manifest['question'])}")
-    print(f"Playbook: {manifest['playbook']} · created {manifest['created_at']}"
+    print(f"Playbook: {manifest['playbook']}"
+          f"{' · profile ' + _plain(manifest['profile']) if manifest.get('profile') else ''}"
+          f" · created {manifest['created_at']}"
           + (f" · finished {manifest['finished_at']}" if manifest.get("finished_at") else ""))
     if manifest.get("constraints"):
         print(f"Constraints: {_plain('; '.join(manifest['constraints']))}")

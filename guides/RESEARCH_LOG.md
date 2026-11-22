@@ -2,6 +2,58 @@
 
 Findings from the scheduled research passes that steer resnyn's roadmap. Newest first.
 
+## 2026-11-22 (second pass)
+
+Three searches (deep-research report benchmarks, citation verification, Claude Code MCP
+changes) found no October or November 2026 papers that are not already logged. The two
+papers below are older than six months but were not in the log and bear on report
+structure, the item built in this pass. Each was read by a fetch subagent, abstract page
+only.
+
+### How Far Are We from Genuinely Useful Deep Research Agents? (FINDER, DEFT)
+<https://arxiv.org/abs/2512.01948> (Dec 2025, verified from abstract; the "419
+structured checklist items" quote was also stored and quote-checked in a resnyn run)
+
+- Finding: FINDER is 100 human-curated research tasks with 419 checklist items that
+  standardise report structure, analytical depth and factual grounding. DEFT is a failure
+  taxonomy of 14 modes in three categories (reasoning, retrieval, generation) built from
+  about 1,000 agent reports. Agents fail at evidence integration, verification and
+  planning, not at understanding the task. The abstract gives no per-category rates.
+- Implication: of the three checklist dimensions, structure is the one a harness can
+  check with no model: compare the headings the host wrote with the headings the report
+  kind calls for. Depth and grounding stay with the claim ledger and the host's verdicts.
+- Roadmap: cited in the phase 4 report-profiles item, built in this pass.
+
+### From Intent to Evidence: A Categorical Approach for Structural Evaluation of Deep Research Agents
+<https://arxiv.org/abs/2603.25342> (Mar 2026, verified from abstract)
+
+- Finding: 296 bilingual questions testing multi-hop evidence chains, cross-source
+  verification, re-ordering fragmented information and rejecting unsupported assumptions.
+  The best of 16 systems reaches 19.9% average accuracy. "Tracked search" interventions
+  gave gains in API-based systems; the abstract gives no figures and does not say whether
+  scoring is deterministic.
+- Implication: "structural" here means the shape of the evidence chain, not of the
+  report, so it does not bear on profiles. A claim cannot yet name the claims it is
+  derived from, so a multi-hop conclusion looks the same in the ledger as a single quoted
+  fact; a `derived_from` field on `add_claim` would make the chain inspectable.
+- Roadmap: no change. `derived_from` is a candidate, unverified beyond the abstract.
+
+### Claude Code changelog, November 2026 (versions 2.1.323 to 2.1.330)
+<https://code.claude.com/docs/en/changelog.md> (partly verified: the fetch subagent read
+the newest part of the page verbatim; September and October entries were not reached)
+
+- Finding: 2.1.326 warns at startup about `--allowedTools` entries that do not look like
+  complete rules, and fixes parallel MCP tool calls reading another call's result.
+  2.1.325 fixes headless elicitation requests being cancelled. 2.1.327 adds `claude mcp
+  add-json <name> -` (JSON from stdin). 2.1.330 fixes turns failing when the API refuses
+  an MCP tool's input schema.
+- Implication: `resnyn bench` passes `--allowedTools mcp__resnyn,WebSearch,WebFetch`.
+  Whether the bare server name `mcp__resnyn` still counts as a complete rule under
+  2.1.326 was not tested in this pass; a bench run on a current Claude Code would show
+  the warning if not. Runs recorded by hosts older than 2.1.326 that issued parallel
+  resnyn calls could have acted on swapped results; the trace has what each call returned.
+- Roadmap: no change. Check the allow-list spelling on the next bench run.
+
 ## 2026-11-22
 
 Two searches for October or November 2026 deep-research evaluation papers again returned

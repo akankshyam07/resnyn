@@ -30,6 +30,10 @@ When unsure, use `iterative`.
 3. Keep the `run_id`. After context compaction, or when resuming later, call `get_run`
    (or `list_runs` to find the run) instead of re-fetching sources.
 
+If the user wants a particular report shape, also pass `profile` to `start_run`: `brief`,
+`literature_review`, `comparison`, `fact_check` or `survey`. The result lists the section
+headings to use, and `finish_run` warns about any that are missing.
+
 ## Rules that hold for every playbook
 
 - Store before you cite. Put every source in the run with `fetch`, `add_source` or

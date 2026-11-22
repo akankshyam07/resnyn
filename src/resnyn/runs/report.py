@@ -3,7 +3,7 @@
 The host writes the prose and cites ledger claims inline as [c3]. `build` links that
 prose to the ledger (sentence -> claims -> verified quotes -> sources) and records every
 problem it finds (unknown claim ids, citing claims judged unsupported, sentences that cite
-nothing, sections resting on one source) instead of hiding them. The Markdown, HTML, Word
+nothing, sections resting on one source, sections the run's profile expects but lacks) instead of hiding them. The Markdown, HTML, Word
 and PDF renderers read only that structure, so report.json alone is enough to re-render.
 """
 
@@ -16,6 +16,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from resnyn.runs import profiles
 from resnyn.runs import text as textutil
 from resnyn.runs.store import Run, RunError, _now, _write_json_atomic
 
@@ -181,6 +182,13 @@ def build(
         })
 
     manifest = run.manifest
+    profile = None
+    if manifest.get("profile"):
+        missing = profiles.missing_sections(
+            manifest["profile"], [s["heading"] for s in rendered_sections])
+        warnings += [f'profile "{manifest["profile"]}" expects a section headed "{heading}"'
+                     for heading in missing]
+        profile = {"name": manifest["profile"], "missing_sections": missing}
     return {
         "schema_version": SCHEMA_VERSION,
         "run_id": run.id,
@@ -188,6 +196,7 @@ def build(
         "question": manifest["question"],
         "constraints": manifest.get("constraints", []),
         "playbook": manifest.get("playbook", ""),
+        "profile": profile,
         "finished_at": stamp,
         "summary": summary,
         "summary_statements": summary_statements,

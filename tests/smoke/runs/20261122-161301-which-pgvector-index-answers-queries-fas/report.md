@@ -2,7 +2,7 @@
 
 **Question:** Which pgvector index answers queries faster, HNSW or IVFFlat?  
 **Constraints:** pgvector only  
-**Run:** `20261122-083457-which-pgvector-index-answers-queries-fas` · 2026-11-22T08:34:57+00:00
+**Run:** `20261122-161301-which-pgvector-index-answers-queries-fas` · 2026-11-22T16:13:01+00:00
 
 HNSW is the faster index to query unless filters are selective [^1] [^2].
 
