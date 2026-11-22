@@ -87,7 +87,14 @@ def _fetch(run: Run, copy: Run, args: dict[str, Any], result: dict[str, Any]) ->
     hit = cache.load(args["url"])
     if hit is None:
         raise RunError("the URL is not in the fetch cache")
-    page = fetch_source._to_page(hit["url"], hit["body"], hit["content_type"], hit["encoding"])
+    # Extracted the way the run did it, so installing the extract extra later doesn't
+    # make every stdlib-extracted page look changed.
+    recorded = run.document(result["doc_id"]).get("extractor", "") if "doc_id" in result else ""
+    page = fetch_source._to_page(hit["url"], hit["body"], hit["content_type"], hit["encoding"],
+                                 extractor=recorded)
+    if recorded and page["extractor"] != recorded:
+        raise RunError(f"the run extracted this page with {recorded}, this install used "
+                       f"{page['extractor']} (trafilatura needs: pip install 'resnyn[extract]')")
     copy.add_document(page["url"], page["title"], page["text"], origin="fetch",
                       meta={"published": page["published"],
                             "content_type": page["content_type"],

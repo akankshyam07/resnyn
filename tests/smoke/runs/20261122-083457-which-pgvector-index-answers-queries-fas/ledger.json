@@ -1,0 +1,219 @@
+{
+  "outline": [
+    {
+      "id": "latency",
+      "heading": "Query latency",
+      "question": ""
+    },
+    {
+      "id": "build",
+      "heading": "Build cost",
+      "question": ""
+    }
+  ],
+  "documents": [
+    {
+      "id": "d1",
+      "url": "https://bench.example/pgvector-index-latency",
+      "title": "Pgvector index latency, measured",
+      "origin": "fetch",
+      "fetched_at": "2026-11-22T08:34:57+00:00",
+      "chars": 1600,
+      "passages": 3,
+      "sha256": "842ae259b7164103e8996e9312da19fd129c01f56714a74c9f762fafa64c1be2",
+      "near_duplicate_of": null,
+      "published": "2025-03-04",
+      "content_type": "text/html",
+      "extractor": "stdlib",
+      "body_sha256": "d7d34a682debc36f98aba23891124d1ec0e84b7ba875fd1d7e788bfebc951f07",
+      "cached_at": "2026-11-22T08:34:57+00:00"
+    },
+    {
+      "id": "d2",
+      "url": "https://mirror.example/feeds/pgvector-index-latency.txt",
+      "title": "",
+      "origin": "fetch",
+      "fetched_at": "2026-11-22T08:34:57+00:00",
+      "chars": 1613,
+      "passages": 3,
+      "sha256": "8fd1e6108daa34b1a34e366a7e8355564de751a63bd6393fb679af3540484078",
+      "near_duplicate_of": "d1",
+      "published": "",
+      "content_type": "text/plain",
+      "extractor": "raw",
+      "body_sha256": "78aa2f2686ccc81f9731ec1435659cc04a64fbf389e301d4be520d458ba06260",
+      "cached_at": "2026-11-22T08:34:57+00:00"
+    },
+    {
+      "id": "d3",
+      "url": "https://forum.example/t/ivfflat-beat-hnsw-for-us",
+      "title": "IVFFlat beat HNSW for us",
+      "origin": "host",
+      "fetched_at": "2026-11-22T08:34:57+00:00",
+      "chars": 373,
+      "passages": 1,
+      "sha256": "0fd401f99a2d6173ede65e20d657d54747ecedfe75d4ea78f2eefb6b1b952ada",
+      "near_duplicate_of": null,
+      "published": "2025-06-18"
+    }
+  ],
+  "passages": [
+    {
+      "id": "d1:p1",
+      "doc_id": "d1",
+      "start": 0,
+      "end": 660
+    },
+    {
+      "id": "d1:p2",
+      "doc_id": "d1",
+      "start": 662,
+      "end": 1271
+    },
+    {
+      "id": "d1:p3",
+      "doc_id": "d1",
+      "start": 1273,
+      "end": 1600
+    },
+    {
+      "id": "d2:p1",
+      "doc_id": "d2",
+      "start": 0,
+      "end": 673
+    },
+    {
+      "id": "d2:p2",
+      "doc_id": "d2",
+      "start": 675,
+      "end": 1284
+    },
+    {
+      "id": "d2:p3",
+      "doc_id": "d2",
+      "start": 1286,
+      "end": 1613
+    },
+    {
+      "id": "d3:p1",
+      "doc_id": "d3",
+      "start": 0,
+      "end": 373
+    }
+  ],
+  "claims": [
+    {
+      "id": "c1",
+      "text": "HNSW answered in 4 ms at 95% recall on one million vectors.",
+      "evidence": [
+        {
+          "doc_id": "d1",
+          "passage_id": "d1:p1",
+          "quote": "the median query returned in 4 ms at 95% recall",
+          "start": 384,
+          "end": 431,
+          "match": "exact"
+        },
+        {
+          "doc_id": "d1",
+          "passage_id": "d1:p1",
+          "quote": "“fast enough that the network dominates”",
+          "start": 460,
+          "end": 500,
+          "match": "normalised"
+        },
+        {
+          "doc_id": "d2",
+          "passage_id": "d2:p1",
+          "quote": "the median query returned in 4 ms at 95% recall",
+          "start": 397,
+          "end": 444,
+          "match": "exact"
+        }
+      ],
+      "independent_sources": 1,
+      "section": "latency",
+      "verifiable": true,
+      "stance": "for",
+      "contradicts": [],
+      "verdict": "supported",
+      "verdict_note": "stated directly; d2 is a copy of d1",
+      "created_at": "2026-11-22T08:34:57+00:00"
+    },
+    {
+      "id": "c2",
+      "text": "IVFFlat needed 11 ms for the same recall.",
+      "evidence": [
+        {
+          "doc_id": "d1",
+          "passage_id": "d1:p2",
+          "quote": "IVFFlat with 1,000 lists needed 11 ms to reach the same recall",
+          "start": 662,
+          "end": 724,
+          "match": "exact"
+        }
+      ],
+      "independent_sources": 1,
+      "section": "latency",
+      "verifiable": true,
+      "stance": "for",
+      "contradicts": [],
+      "verdict": "supported",
+      "verdict_note": "",
+      "created_at": "2026-11-22T08:34:57+00:00"
+    },
+    {
+      "id": "c3",
+      "text": "Under a selective filter IVFFlat was faster than HNSW.",
+      "evidence": [
+        {
+          "doc_id": "d3",
+          "passage_id": "d3:p1",
+          "quote": "IVFFlat answered in 9 ms while HNSW took 23 ms",
+          "start": 135,
+          "end": 181,
+          "match": "exact"
+        }
+      ],
+      "independent_sources": 1,
+      "section": "latency",
+      "verifiable": true,
+      "stance": "against",
+      "contradicts": [
+        "c1"
+      ],
+      "verdict": "partial",
+      "verdict_note": "one forum report, no method given",
+      "created_at": "2026-11-22T08:34:57+00:00"
+    },
+    {
+      "id": "c4",
+      "text": "HNSW took far longer to build than IVFFlat.",
+      "evidence": [
+        {
+          "doc_id": "d1",
+          "passage_id": "d1:p2",
+          "quote": "IVFFlat finished indexing in 6 minutes, HNSW took 41 minutes",
+          "start": 1029,
+          "end": 1089,
+          "match": "exact"
+        }
+      ],
+      "independent_sources": 1,
+      "section": "build",
+      "verifiable": true,
+      "stance": "",
+      "contradicts": [],
+      "verdict": null,
+      "verdict_note": "",
+      "created_at": "2026-11-22T08:34:57+00:00"
+    }
+  ],
+  "open_questions": [
+    {
+      "id": "q1",
+      "question": "How selective must a filter be before IVFFlat wins?",
+      "reason": "the forum post gives one data point"
+    }
+  ]
+}

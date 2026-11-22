@@ -318,7 +318,20 @@ Each phase ends with a working, tested project and a changelog entry.
   Markdown tables of per-playbook means and a per-run table; `--json` for the data.
 - [ ] Compare hosts side by side. The manifest does not record which host agent drove a
   run; the headless runner is where that becomes known.
-- [ ] A small offline smoke set in CI using recorded traces (no network, no agent).
+- [x] A small offline smoke set in CI using recorded traces (no network, no agent).
+  `tests/smoke/` holds one finished run exactly as the MCP tools wrote it (an HTML page, a
+  syndicated near-duplicate, host-supplied text, a typography-folded quote, a
+  contradiction, an unjudged claim), the cached response bodies it fetched, a task set and
+  the scores `resnyn eval` gave it. `tests/test_smoke.py` replays the trace, rebuilds the
+  report and re-scores the run, and fails if the ledger, `report.md`, `report.json` or
+  any metric comes out different; the core-only CI job also runs `resnyn replay` on it.
+  `python3 -m tests.smoke.record` re-records it when a change is intended. To make the
+  recording hold on every install, replay now re-extracts each fetched page with the
+  extractor the run recorded: a page first read by the stdlib extractor no longer looks
+  changed once the `extract` extra is installed, and a run recorded with trafilatura
+  stops with a message naming the extra when it is missing. One recorded run is a
+  regression check on resnyn's own code, not a benchmark: it says nothing about how well
+  a host researches.
 
 ### Phase 6: Memory, done properly *(optional)*
 - Past ledgers become a searchable local corpus, so a new run can reuse sources and

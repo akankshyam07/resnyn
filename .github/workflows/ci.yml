@@ -61,3 +61,14 @@ jobs:
 
       - name: Verify core-only import
         run: python -c "import resnyn.server as s; assert s.mcp"
+
+      - name: Replay the recorded smoke runs offline
+        env:
+          RESNYN_RUNS_DIR: tests/smoke/runs
+          RESNYN_CACHE_DIR: tests/smoke/cache
+          RESNYN_OFFLINE: "1"
+        # Exit status 1 from replay means the rebuilt ledger differs from the recording.
+        run: |
+          for run in tests/smoke/runs/*/; do
+            resnyn replay "$(basename "$run")"
+          done

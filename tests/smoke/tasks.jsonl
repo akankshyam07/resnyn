@@ -1,0 +1,1 @@
+{"id": "pgvector-index", "question": "Which pgvector index answers queries faster, HNSW or IVFFlat?", "reference_answer": "HNSW", "gold_sources": ["https://bench.example/pgvector-index-latency", "https://forum.example/t/ivfflat-beat-hnsw-for-us", "https://docs.example/pgvector/indexes"]}

@@ -1,0 +1,40 @@
+{
+  "20261122-083457-which-pgvector-index-answers-queries-fas": {
+    "run_id": "20261122-083457-which-pgvector-index-answers-queries-fas",
+    "task": "pgvector-index",
+    "question": "Which pgvector index answers queries faster, HNSW or IVFFlat?",
+    "playbook": "compare",
+    "status": "finished",
+    "checked": {
+      "claims": 4,
+      "quotes": 6,
+      "quote_validity": 1.0,
+      "claims_single_source": 4,
+      "sentences": 5,
+      "uncited_sentences": 1,
+      "uncited_sentence_rate": 0.2,
+      "single_source_sections": 1,
+      "documents": 3,
+      "independent_documents": 2,
+      "domains": 3,
+      "uncited_documents": 0,
+      "cited_fetched": 2,
+      "cited_host_supplied": 1,
+      "cited_local": 0,
+      "open_questions": 1,
+      "tool_calls": 17,
+      "tool_seconds": 0.0,
+      "wall_clock_seconds": 0.0,
+      "gold_sources_stored": 0.667,
+      "gold_sources_cited": 0.667,
+      "answer_found": true
+    },
+    "self_reported": {
+      "supported": 0.5,
+      "partial": 0.25,
+      "unsupported": 0.0,
+      "unjudged": 0.25,
+      "support_rate": 0.667
+    }
+  }
+}

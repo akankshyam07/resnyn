@@ -130,6 +130,14 @@ pytest tests/test_write_document.py
 pytest tests/test_video_summarize.py
 ```
 
+`tests/smoke/` is a recorded run with the fetch cache it read, and `tests/test_smoke.py`
+fails when current code no longer rebuilds the same ledger, report and scores from it.
+If your change is meant to alter them, re-record and review the diff:
+
+```bash
+python3 -m tests.smoke.record
+```
+
 Lint:
 
 ```bash

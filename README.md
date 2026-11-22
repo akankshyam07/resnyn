@@ -160,7 +160,8 @@ only the fetch cache (no network), and compares the result with the run's ledger
 match means the same cached pages still give the same text, passages and quote matches.
 It stops at the first call it cannot repeat, for example a page that is no longer in
 the cache. Text you supplied through `add_source` or `add_files` is taken from the run's
-own `documents/` folder.
+own `documents/` folder. Each fetched page is re-extracted with the extractor the run
+recorded, so installing the `extract` extra later does not make old runs look changed.
 
 ## Roadmap at a glance
 
@@ -171,7 +172,7 @@ own `documents/` folder.
 | 2 | Run directories, evidence ledger, quote checks, free sources *(core done)*, offline replay |
 | 3 | Playbooks as MCP prompts, a Claude Code skill and Codex `AGENTS.md` guidance *(done)* |
 | 4 | `resnyn` CLI (`inspect`, `render`, `replay`, `eval`, `doctor`) and claim-linked reports (MD / JSON core, DOCX extra) *done*; PDF / Notion renderers and report profiles to come |
-| 5 | Metrics from ledgers and playbook comparison (`resnyn eval`) *done*; headless Claude Code / Codex runner and CI smoke set to come |
+| 5 | Metrics from ledgers and playbook comparison (`resnyn eval`) *done*; offline smoke set of recorded runs in CI *done*; headless Claude Code / Codex runner to come |
 | 6 | Optional: memory as a corpus of past evidence |
 
 ## Development
@@ -236,7 +237,7 @@ src/resnyn/
   tools/         search, deep read, video transcripts, diagram and document renderers, URL safety
   templates/     v0.1 section definitions per doc type (not used by the renderer)
   memory/        ChromaDB store of past runs
-tests/           pytest suite
+tests/           pytest suite; tests/smoke is a recorded run and fetch cache replayed offline in CI
 docs/            GitHub Pages site
 guides/          setup, development, troubleshooting, agent notes
 skills/          Claude Code skill and Codex AGENTS.md snippet for agents using resnyn

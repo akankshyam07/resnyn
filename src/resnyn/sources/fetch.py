@@ -109,11 +109,17 @@ class _TextExtractor(HTMLParser):
         return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
-def html_to_text(html: str) -> tuple[str, str, str, str]:
-    """Return (title, text, published, extractor) for an HTML document."""
+def html_to_text(html: str, extractor: str = "") -> tuple[str, str, str, str]:
+    """Return (title, text, published, extractor) for an HTML document.
+
+    `extractor="stdlib"` skips trafilatura even when it is installed, so a page first
+    read without the extra can be re-extracted the same way.
+    """
     parser = _TextExtractor()
     parser.feed(html)
     title, published = parser.title, parser.published
+    if extractor == "stdlib":
+        return title, parser.text(), published, "stdlib"
     try:
         import trafilatura
     except ImportError:
@@ -195,15 +201,20 @@ async def fetch(
             await client.aclose()
 
 
-def _to_page(url: str, body: bytes, content_type: str, encoding: str) -> FetchedPage:
-    """Turn a response body into a FetchedPage based on its content type."""
+def _to_page(url: str, body: bytes, content_type: str, encoding: str,
+             extractor: str = "") -> FetchedPage:
+    """Turn a response body into a FetchedPage based on its content type.
+
+    `extractor` is the HTML extractor to insist on (see html_to_text); replay passes the
+    one the run recorded.
+    """
     if content_type == "application/pdf" or body[:5] == b"%PDF-":
         title, text = pdf_to_text(body)
         return FetchedPage(url=url, title=title, text=text, content_type="application/pdf",
                            published="", extractor="pypdf")
     decoded = body.decode(encoding, errors="replace")
     if "html" in content_type or decoded.lstrip()[:15].lower().startswith(("<!doctype", "<html")):
-        title, text, published, extractor = html_to_text(decoded)
+        title, text, published, extractor = html_to_text(decoded, extractor)
         return FetchedPage(url=url, title=title, text=text, content_type="text/html",
                            published=published, extractor=extractor)
     if content_type.startswith("text/") or content_type in {"application/json",

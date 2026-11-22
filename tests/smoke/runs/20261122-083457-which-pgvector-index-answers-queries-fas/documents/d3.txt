@@ -1,0 +1,9 @@
+IVFFlat beat HNSW for us
+
+Our table holds 40 million rows and almost every query carries a selective tenant filter.
+
+Under that filter IVFFlat answered in 9 ms while HNSW took 23 ms, because the HNSW graph
+kept visiting rows the filter then threw away.
+
+Without the filter the order flipped and HNSW was faster, so the right index depends on
+how selective your filters are.
