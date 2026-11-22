@@ -327,3 +327,104 @@ def test_bench_timeout_kills_the_agent_and_what_it_started(tmp_path):
     with pytest.raises(subprocess.TimeoutExpired):
         runner._spawn([sys.executable, "-c", agent], "", str(tmp_path), 1)
     assert time.monotonic() - started < 15
+
+
+def test_notion_blocks_keep_the_report_within_notion_limits(finished_run):
+    stored = json.loads((finished_run.path / "report.json").read_text())
+    stored["sources"][0].update(url="javascript:alert(1)")
+    stored["sections"][0]["body"] = (
+        "HNSW is **fast** [c1].\n\n| index | p95 |\n|---|---|\n| HNSW | 4 ms [c1] |\n| IVF |\n\n"
+        "```\nSET *x* = 1;\n```\n\n1. first\n2. see [the docs](https://example.com/?a=1&b=2)\n\n"
+        "#### Deep heading\n\n" + "long " * 500)
+    blocks = report.to_notion_blocks(stored)
+
+    def plain(block):
+        """The text of a block, annotations dropped."""
+        return "".join(item["text"]["content"] for item in block[block["type"]]["rich_text"])
+
+    kinds = [b["type"] for b in blocks]
+    assert "heading_1" not in kinds  # the title is the page's title, not a block
+    assert {"heading_2", "heading_3", "paragraph", "table", "code", "numbered_list_item",
+            "bulleted_list_item"} <= set(kinds)
+    texts = [plain(b) for b in blocks if b["type"] != "table"]
+    assert "HNSW is fast [1]." in texts and "Deep heading" in texts
+    assert texts[0].startswith(  # hard breaks kept
+        "Question: pgvector or Pinecone?\nConstraints: 2024 or later\nRun: ")
+    bold = next(b for b in blocks if b["type"] == "paragraph" and plain(b).startswith("HNSW is"))
+    assert {"type": "text", "text": {"content": "fast"}, "annotations": {"bold": True}} \
+        in bold["paragraph"]["rich_text"]
+    code = next(b for b in blocks if b["type"] == "code")
+    assert plain(code) == "SET *x* = 1;" and "annotations" not in code["code"]["rich_text"][0]
+    table = next(b for b in blocks if b["type"] == "table")["table"]
+    assert table["table_width"] == 2 and table["has_column_header"]
+    cells = [["".join(item["text"]["content"] for item in cell)
+              for cell in row["table_row"]["cells"]] for row in table["children"]]
+    assert cells == [["index", "p95"], ["HNSW", "4 ms [1]"], ["IVF", ""]]  # short row padded
+    items = [item for b in blocks if b["type"] != "table"
+             for item in b[b["type"]]["rich_text"]]
+    links = [item["text"]["link"]["url"] for item in items if "link" in item["text"]]
+    assert "https://example.com/?a=1&b=2" in links
+    assert all(link.startswith("https://") for link in links)  # javascript: stays text
+    assert all(len(item["text"]["content"]) <= 2000 for item in items)
+    assert sum(plain(b).count("long") for b in blocks if b["type"] == "paragraph") == 500
+    assert "\x1b" not in json.dumps(blocks) and "\\u001b" not in json.dumps(blocks)
+    footnote = next(t for t in texts if t.startswith("[1] supported"))
+    assert "“HNSW queries returned in 4 ms at 95% recall”" in footnote
+
+
+def test_render_notion_creates_a_page_in_batches(finished_run, monkeypatch, capsys):
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    parent = "0123456789abcdef0123456789abcdef"
+    monkeypatch.setattr(cli.config, "NOTION_API_KEY", "")  # whatever the developer's .env holds
+    monkeypatch.setattr(cli.config, "NOTION_PARENT_ID", "")
+    assert cli.main(["render", finished_run.id, "--format", "notion"]) == 2
+    assert "NOTION_API_KEY" in capsys.readouterr().err
+    monkeypatch.setattr(cli.config, "NOTION_API_KEY", "secret-token")
+    assert cli.main(["render", finished_run.id, "--format", "notion"]) == 2
+    assert "--notion-parent" in capsys.readouterr().err
+    assert cli.main(["render", finished_run.id, "--format", "notion",
+                     "--notion-parent", "My-Page"]) == 2
+    assert cli.main(["render", finished_run.id, "--format", "notion", "--notion-parent", parent,
+                     "-o", "x"]) == 2
+    assert "no --output" in capsys.readouterr().err
+    with patch.dict("sys.modules", {"notion_client": None}):
+        assert cli.main(["render", finished_run.id, "--format", "notion",
+                         "--notion-parent", parent]) == 2
+    assert "resnyn[notion]" in capsys.readouterr().err
+
+    stored = json.loads((finished_run.path / "report.json").read_text())
+    stored["sections"][0]["body"] = "\n".join(f"- item {n} [c1]" for n in range(230))
+    client = MagicMock()
+    client.pages.create.return_value = {"id": "ab-cd", "url": "https://www.notion.so/\x1b[31mabcd"}
+    fake = SimpleNamespace(Client=MagicMock(return_value=client))
+    before = sorted((p.name, p.read_bytes()) for p in finished_run.path.rglob("*") if p.is_file())
+    with patch.dict("sys.modules", {"notion_client": fake}), \
+            patch("resnyn.runs.report.rerender", return_value=("", stored)):
+        assert cli.main(["render", finished_run.id, "--format", "notion", "--notion-parent",
+                         f"https://www.notion.so/team/Add-face-{parent}?pvs=4"]) == 0
+        captured = capsys.readouterr()
+        assert captured.out == "https://www.notion.so/ [31mabcd\n"  # escape removed
+        fake.Client.assert_called_once_with(auth="secret-token")
+        created = client.pages.create.call_args.kwargs
+        assert created["parent"] == {"page_id": parent}
+        assert created["properties"]["title"]["title"][0]["text"]["content"] == "Pgvector vs Pinecone"
+        batches = [created["children"]] + [
+            call.kwargs["children"] for call in client.blocks.children.append.call_args_list]
+        assert [len(batch) for batch in batches[:2]] == [100, 100] and len(batches) == 3
+        assert [b for batch in batches for b in batch] == report.to_notion_blocks(stored)
+        assert all(call.kwargs["block_id"] == "ab-cd"
+                   for call in client.blocks.children.append.call_args_list)
+
+        client.blocks.children.append.side_effect = RuntimeError("rate limited")
+        monkeypatch.setattr(cli.config, "NOTION_PARENT_ID", parent)  # the default parent
+        assert cli.main(["render", finished_run.id, "--format", "notion"]) == 2
+        err = capsys.readouterr().err
+        assert "is incomplete: blocks 101 to" in err and "rate limited" in err
+        client.pages.create.side_effect = RuntimeError("object_not_found")
+        assert cli.main(["render", finished_run.id, "--format", "notion"]) == 2
+        assert "did not create the page: object_not_found" in capsys.readouterr().err
+    assert "secret-token" not in captured.out + captured.err + err
+    assert before == sorted(
+        (p.name, p.read_bytes()) for p in finished_run.path.rglob("*") if p.is_file())

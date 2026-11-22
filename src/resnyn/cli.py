@@ -1,14 +1,16 @@
 """The `resnyn` command: read run directories without an MCP client.
 
     resnyn inspect [run_id]     list runs, or show one run's sources, claims and trace
-    resnyn render <run_id>      rebuild a finished run's report (md, json, html, docx, pdf)
+    resnyn render <run_id>      rebuild a finished run's report (md, json, html, docx, pdf,
+                                or a page in your Notion workspace)
     resnyn replay <run_id>      re-drive a run's trace offline, report ledger differences
     resnyn eval [run_id ...]    score runs from their ledgers, compared by playbook or host
     resnyn bench --tasks FILE   drive claude or codex headless through a task set, then eval
     resnyn doctor               the doctor tool's checks, exit status 1 if not ready
 
 Read-only: nothing here changes a run or appends to its trace. Like the server, it makes
-no model calls. `bench` starts a host agent, which makes new runs through its own resnyn
+no model calls. `render --format notion` is the one command that writes outside this
+machine, and only with a token and parent page you supply. `bench` starts a host agent, which makes new runs through its own resnyn
 server; the command itself only reads them afterwards.
 """
 
@@ -20,6 +22,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from resnyn import config
 from resnyn.agent.sanitize import sanitize_title
 from resnyn.runs import report, store
 from resnyn.runs.store import Run, RunError
@@ -129,9 +132,19 @@ def _inspect(run: Run, verdict: str, as_json: bool) -> int:
     return 0
 
 
-def _render(run: Run, fmt: str, output: str) -> int:
-    """Rebuild a finished run's report and print it, or write it to `output`."""
+def _render(run: Run, fmt: str, output: str, notion_parent: str = "") -> int:
+    """Rebuild a finished run's report and print it, write it to `output`, or (notion)
+    create a page for it and print the page's URL."""
     markdown, data = report.rerender(run)
+    if fmt == "notion":
+        if output:
+            raise RunError("--format notion writes to Notion and takes no --output")
+        url = report.write_notion(data, notion_parent or config.NOTION_PARENT_ID,
+                                  config.NOTION_API_KEY)
+        for warning in data["warnings"]:
+            print(f"warning: {_plain(warning)}", file=sys.stderr)
+        print(_plain(url))
+        return 0
     writers = {"docx": report.write_docx, "pdf": report.write_pdf}
     if fmt in writers and not output:
         raise RunError(f"--format {fmt} needs --output")
@@ -323,10 +336,15 @@ def _parser() -> argparse.ArgumentParser:
 
     render = commands.add_parser("render", help="rebuild a finished run's report")
     render.add_argument("run_id")
-    render.add_argument("--format", choices=["md", "json", "html", "docx", "pdf"], default="md",
+    render.add_argument("--format", choices=["md", "json", "html", "docx", "pdf", "notion"],
+                        default="md",
                         help="docx and pdf need --output; docx needs the docx extra, pdf a "
-                             "Chromium-family browser")
+                             "Chromium-family browser; notion creates a page in your "
+                             "workspace (notion extra, NOTION_API_KEY)")
     render.add_argument("-o", "--output", default="", help="write here instead of stdout")
+    render.add_argument("--notion-parent", default="", metavar="PAGE",
+                        help="id or URL of the Notion page the report goes under "
+                             "(default: NOTION_PARENT_ID)")
 
     replay = commands.add_parser(
         "replay", help="re-drive a run's trace against the fetch cache, offline")
@@ -383,7 +401,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "replay":
             return _replay(Run.open(args.run_id), args.json)
         if args.command == "render":
-            return _render(Run.open(args.run_id), args.format, args.output)
+            return _render(Run.open(args.run_id), args.format, args.output,
+                           args.notion_parent)
         if not args.run_id:
             return _list_runs(max(1, min(args.limit, 200)), args.json)
         return _inspect(Run.open(args.run_id), args.verdict, args.json)

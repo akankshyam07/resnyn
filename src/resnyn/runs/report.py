@@ -3,8 +3,8 @@
 The host writes the prose and cites ledger claims inline as [c3]. `build` links that
 prose to the ledger (sentence -> claims -> verified quotes -> sources) and records every
 problem it finds (unknown claim ids, citing claims judged unsupported, sentences that cite
-nothing, sections resting on one source, sections the run's profile expects but lacks) instead of hiding them. The Markdown, HTML, Word
-and PDF renderers read only that structure, so report.json alone is enough to re-render.
+nothing, sections resting on one source, sections the run's profile expects but lacks) instead of hiding them. The Markdown, HTML, Word,
+PDF and Notion renderers read only that structure, so report.json alone is enough to re-render.
 """
 
 import html
@@ -36,6 +36,16 @@ _INLINE = [(_MD_LINK, r'<a href="\2">\1</a>'),
            (re.compile(r"\*\*(.+?)\*\*"), r"<strong>\1</strong>"),
            (re.compile(r"\*([^*\s][^*]*)\*"), r"<em>\1</em>"),
            (re.compile(r"`([^`]+)`"), r"<code>\1</code>")]
+# One pass over a line of report Markdown for Notion rich text; the alternatives do not nest.
+_NOTION_INLINE = re.compile(
+    _MD_LINK.pattern + r"|\[\^(\d+)\]|\*\*(.+?)\*\*|\*([^*\s][^*]*)\*|`([^`]+)`")
+# Notion's request limits: characters in one text object or URL, and items in one array
+# (rich text of a block, children of a request, rows of a table).
+_NOTION_TEXT, _NOTION_ITEMS = 2000, 100
+# A page id, bare or hyphenated, or the end of a page URL copied from Notion.
+_NOTION_ID = re.compile(
+    r"(?<![0-9a-f])([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"
+    r"(?:[?#].*)?$", re.IGNORECASE)
 # The policy stops the page loading anything, whatever a source title or quote contains.
 _HTML_HEAD = """<!doctype html>
 <html lang="en">
@@ -282,13 +292,9 @@ def to_html(report: dict[str, Any]) -> str:
         elif kind == "pre":
             out.append("<pre>" + "\n".join(block) + "</pre>")
         elif kind == "table":
-            rows = [[cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip("|"))]
-                    for line in block]
-            header = len(rows) > 1 and all(_TABLE_RULE.fullmatch(cell) for cell in rows[1])
+            rows, header = _table_rows(block)
             out.append("<table>")
             for index, row in enumerate(rows):
-                if header and index == 1:
-                    continue
                 tag = "th" if header and index == 0 else "td"
                 out.append("<tr>" + "".join(f"<{tag}>{_inline(c)}</{tag}>" for c in row) + "</tr>")
             out.append("</table>")
@@ -367,6 +373,182 @@ def write_pdf(report: dict[str, Any], path: Path) -> None:
         if not printed.is_file():
             raise RunError(f"{Path(browser).name} ran but wrote no PDF")
         shutil.copyfile(printed, path)
+
+
+def to_notion_blocks(report: dict[str, Any]) -> list[dict[str, Any]]:
+    """The report as Notion blocks, without the title line (that is the page's title).
+
+    Pure: no request is made here. Text is split to fit Notion's limits and never cut.
+    """
+    out: list[dict[str, Any]] = []
+    block: list[str] = []  # lines of the paragraph, table or code block being read
+    kind = ""
+
+    def close() -> None:
+        """Write out the open block, if any."""
+        nonlocal kind
+        if kind == "paragraph":
+            out.extend(_notion_block("paragraph", _rich("".join(block).strip())))
+        elif kind == "code":
+            code = _XML_ILLEGAL.sub("", "\n".join(block))
+            out.extend(_notion_block("code", [
+                {"type": "text", "text": {"content": code[start:start + _NOTION_TEXT]}}
+                for start in range(0, len(code), _NOTION_TEXT)], language="plain text"))
+        elif kind == "table":
+            rows, header = _table_rows(block)
+            width = max(len(row) for row in rows)
+            for start in range(0, len(rows), _NOTION_ITEMS):
+                out.append({"object": "block", "type": "table", "table": {
+                    "table_width": width, "has_column_header": header and start == 0,
+                    "has_row_header": False,
+                    "children": [{"object": "block", "type": "table_row", "table_row": {
+                        "cells": [_rich(cell) for cell in row + [""] * (width - len(row))]}}
+                        for row in rows[start:start + _NOTION_ITEMS]]}})
+        block.clear()
+        kind = ""
+
+    def add(to: str, item: str) -> None:
+        """Append `item` to the open block of kind `to`, closing a block of another kind."""
+        nonlocal kind
+        if kind != to:
+            close()
+            kind = to
+        block.append(item)
+
+    # ponytail: walks the Markdown rendering line by line, like to_html, with the same
+    # limits: nested lists and block quotes come out as plain paragraphs. Notion blocks
+    # cannot be linked to before they exist, so a citation is the footnote's number in
+    # brackets, not a link to it.
+    for raw in to_markdown(report).splitlines()[1:]:
+        line = raw.strip()
+        if line.startswith("```"):
+            fence_closes = kind == "code"
+            close()
+            kind = "" if fence_closes else "code"
+            continue
+        if kind == "code":
+            block.append(raw)
+            continue
+        heading, footnote, item = (_HEADING.match(line), _FOOTNOTE_DEF.match(line),
+                                   _LIST_ITEM.match(line))
+        if not line:
+            close()
+        elif heading:
+            close()
+            # Notion has three heading levels
+            out.extend(_notion_block(f"heading_{min(len(heading.group(1)), 3)}",
+                                     _rich(heading.group(2))))
+        elif footnote:
+            close()
+            out.extend(_notion_block(
+                "paragraph", _rich(f"[{footnote.group(1)}] {footnote.group(2)}")))
+        elif item:
+            close()
+            out.extend(_notion_block(
+                "bulleted_list_item" if item.group(1) in "-*" else "numbered_list_item",
+                _rich(item.group(2))))
+        elif line.startswith("|"):
+            add("table", line)
+        else:
+            # two trailing spaces are a Markdown line break
+            add("paragraph", line + ("\n" if raw.endswith("  ") else " "))
+    close()
+    return out
+
+
+def write_notion(report: dict[str, Any], parent: str, token: str) -> str:
+    """Create a Notion page holding the report under the page `parent`; return its URL.
+
+    Needs the `notion` extra, an integration token and a parent page (id or URL) shared
+    with that integration. This is the one renderer that writes outside this machine: the
+    report's text, quotes and source URLs go to the Notion workspace the token belongs to.
+    """
+    if not token:
+        raise RunError("Notion output needs NOTION_API_KEY: the token of a Notion "
+                       "integration the parent page is shared with")
+    found = _NOTION_ID.search(parent.strip())
+    if not found:
+        raise RunError("Notion output needs a parent page: pass --notion-parent or set "
+                       "NOTION_PARENT_ID to the id or URL of a page shared with the integration")
+    try:
+        from notion_client import Client
+    except ImportError as exc:
+        raise RunError("Notion output needs: pip install 'resnyn[notion]'") from exc
+    blocks = to_notion_blocks(report)
+    title = _XML_ILLEGAL.sub("", report["title"].strip() or report["question"])
+    client = Client(auth=token)
+    try:
+        page = client.pages.create(
+            parent={"page_id": found.group(1)},
+            properties={"title": {"title": [
+                {"type": "text", "text": {"content": title[:_NOTION_TEXT]}}]}},
+            children=blocks[:_NOTION_ITEMS])
+    except Exception as exc:  # the client raises its own and httpx's error types
+        raise RunError(f"Notion did not create the page: {exc}") from exc
+    url = page.get("url") or f"https://www.notion.so/{page['id'].replace('-', '')}"
+    for start in range(_NOTION_ITEMS, len(blocks), _NOTION_ITEMS):
+        try:
+            client.blocks.children.append(
+                block_id=page["id"], children=blocks[start:start + _NOTION_ITEMS])
+        except Exception as exc:
+            # The page exists by now, so say where it is: rendering again makes a second one.
+            raise RunError(f"Notion page {url} is incomplete: blocks {start + 1} to "
+                           f"{len(blocks)} of the report were not written ({exc}). "
+                           "Delete the page before rendering again.") from exc
+    return url
+
+
+def _rich(text: str) -> list[dict[str, Any]]:
+    """One line of report Markdown as Notion rich text: links, bold, emphasis and code
+    spans become annotations, a footnote mark becomes its number in brackets."""
+    out: list[dict[str, Any]] = []
+
+    def add(content: str, link: str = "", **annotations: bool) -> None:
+        """Append `content` in pieces Notion accepts."""
+        for start in range(0, len(content), _NOTION_TEXT):
+            item: dict[str, Any] = {
+                "type": "text", "text": {"content": content[start:start + _NOTION_TEXT]}}
+            if link and len(link) <= _NOTION_TEXT:  # a longer URL is refused; keep the label
+                item["text"]["link"] = {"url": link}
+            if annotations:
+                item["annotations"] = annotations
+            out.append(item)
+
+    text = _XML_ILLEGAL.sub("", text)
+    position = 0
+    for match in _NOTION_INLINE.finditer(text):
+        add(text[position:match.start()])
+        label, url, footnote, bold, italic, code = match.groups()
+        if url:
+            add(label, url)
+        elif footnote:
+            add(f"[{footnote}]")
+        elif bold:
+            add(bold, bold=True)
+        elif italic:
+            add(italic, italic=True)
+        else:
+            add(code, code=True)
+        position = match.end()
+    add(text[position:])
+    return out
+
+
+def _notion_block(kind: str, rich: list[dict[str, Any]], **extra: Any) -> list[dict[str, Any]]:
+    """Blocks of type `kind` holding `rich`: none when it is empty, several when it is
+    longer than one block may be."""
+    return [{"object": "block", "type": kind,
+             kind: {"rich_text": rich[start:start + _NOTION_ITEMS], **extra}}
+            for start in range(0, len(rich), _NOTION_ITEMS)]
+
+
+def _table_rows(lines: list[str]) -> tuple[list[list[str]], bool]:
+    """The cells of a pipe table's rows, and whether the first row is a header (the rule
+    under it is dropped)."""
+    rows = [[cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip("|"))]
+            for line in lines]
+    header = len(rows) > 1 and all(_TABLE_RULE.fullmatch(cell) for cell in rows[1])
+    return (rows[:1] + rows[2:] if header else rows), header
 
 
 def _inline(text: str) -> str:

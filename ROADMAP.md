@@ -283,9 +283,21 @@ Each phase ends with a working, tested project and a changelog entry.
   package and no LibreOffice; without such a browser the error points to the HTML output,
   which any browser can print. The converter walks the Markdown line by line, so nested
   lists and block quotes come out as plain paragraphs.
-- [ ] Notion renderer over the same report structure. It writes to a workspace, so it
-  needs a token and a parent page from the user; the v0.1 writer in
-  `tools/write_document.py` takes plain sections and is not wired to the report.
+- [x] Notion renderer over the same report structure, as the `notion` extra. `resnyn
+  render --format notion` creates one page from `report.json` alone and prints its URL:
+  headings, paragraphs, lists, pipe tables and code blocks become Notion blocks, bold,
+  emphasis, code spans and http(s) links become rich-text annotations, and each footnote
+  keeps its verdict, quotes and source links. It writes to a workspace, so nothing happens
+  without both a token (`NOTION_API_KEY`, the user's own integration) and a parent page
+  (`--notion-parent` or `NOTION_PARENT_ID`, an id or a page URL) shared with that
+  integration; it is the only output that leaves the machine, and it is a CLI command,
+  not an MCP tool, so a host agent cannot trigger it through resnyn. Text is split to fit
+  Notion's limits (2,000 characters per text object, 100 blocks per request, 100 rows per
+  table) and never cut. Notion blocks cannot be linked to before they exist, so a citation
+  is the footnote's number in brackets, not a link. If a later batch fails, the error
+  names the half-written page; nothing retries, and rendering twice makes two pages. The
+  request shapes were checked against a stand-in client, not the live API. The v0.1 writer
+  in `tools/write_document.py` takes plain sections and stays unwired.
 - [x] `finish_run` warnings per sentence, not per paragraph: uncited sentences and
   sections resting on one source (the two error types in arXiv 2608.24306 that can be
   detected without a model). Each section, and the summary, is split into sentences;

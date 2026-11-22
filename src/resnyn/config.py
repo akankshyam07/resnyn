@@ -34,7 +34,10 @@ CACHE_MAX_AGE_HOURS: float = float(_optional("RESNYN_CACHE_MAX_AGE_HOURS", "24")
 OFFLINE: bool = _optional("RESNYN_OFFLINE").lower() in {"1", "true", "yes", "on"}
 
 # ── Output ────────────────────────────────────────────────────────────────────
+# Only `resnyn render --format notion` uses these: an integration token, and the page
+# (id or URL) new report pages are created under.
 NOTION_API_KEY: str = _optional("NOTION_API_KEY")
+NOTION_PARENT_ID: str = _optional("NOTION_PARENT_ID")
 DEFAULT_OUTPUT_DIR: str = _optional("DEFAULT_OUTPUT_DIR", "./outputs")
 
 # ── Memory / Output defaults ──────────────────────────────────────────────────
