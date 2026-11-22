@@ -172,7 +172,9 @@ Each phase ends with a working, tested project and a changelog entry.
 - [x] Audit the codebase and record the problems above.
 - [x] Rewrite the README and the GitHub Pages site to match the code and this plan.
 - [x] Remove model-provider keys from `.env.example` and from the setup instructions.
-- [ ] Tag the current state as `v0.1.0` so the old pipeline stays reachable.
+- [x] Tag the current state as `v0.1.0` so the old pipeline stays reachable. The
+  annotated tag `v0.1.0` points at commit `9601357` (2026-06-25), the last state with
+  `providers/`, `agent/planner.py` and `agent/synthesizer.py`: `git checkout v0.1.0`.
 
 ### Phase 1: Remove server-side models *(done)*
 - [x] Delete `providers/`, the model factories in `config.py`, `agent/planner.py`,
