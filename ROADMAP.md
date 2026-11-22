@@ -273,8 +273,19 @@ Each phase ends with a working, tested project and a changelog entry.
   and never the run, so `report.json` alone is enough to re-render: Markdown in core,
   and `resnyn render --format docx` with the `docx` extra (inline Markdown stays literal
   in the Word file).
-- [ ] PDF and Notion renderers over the same report structure. The v0.1 writers in
-  `tools/write_document.py` take plain sections and are not wired to it.
+- [x] HTML and PDF renderers over the same report structure. `resnyn render --format
+  html` writes one self-contained page from `report.json` alone, in core: citations link
+  to their footnotes, pipe tables and code blocks are kept, every piece of text is
+  escaped, only http(s) URLs become links, and a content-security policy stops the page
+  loading anything, because source titles, URLs and quotes are third-party text.
+  `--format pdf` prints that page with a headless Chromium-family browser (Chrome,
+  Chromium, Edge or Brave) under a throwaway profile, so PDF output needs no Python
+  package and no LibreOffice; without such a browser the error points to the HTML output,
+  which any browser can print. The converter walks the Markdown line by line, so nested
+  lists and block quotes come out as plain paragraphs.
+- [ ] Notion renderer over the same report structure. It writes to a workspace, so it
+  needs a token and a parent page from the user; the v0.1 writer in
+  `tools/write_document.py` takes plain sections and is not wired to the report.
 - [x] `finish_run` warnings per sentence, not per paragraph: uncited sentences and
   sections resting on one source (the two error types in arXiv 2608.24306 that can be
   detected without a model). Each section, and the summary, is split into sentences;

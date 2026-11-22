@@ -1,7 +1,7 @@
 """The `resnyn` command: read run directories without an MCP client.
 
     resnyn inspect [run_id]     list runs, or show one run's sources, claims and trace
-    resnyn render <run_id>      rebuild a finished run's report (stdout or --output)
+    resnyn render <run_id>      rebuild a finished run's report (md, json, html, docx, pdf)
     resnyn replay <run_id>      re-drive a run's trace offline, report ledger differences
     resnyn eval [run_id ...]    score runs from their ledgers, compared by playbook
     resnyn doctor               the doctor tool's checks, exit status 1 if not ready
@@ -125,17 +125,23 @@ def _inspect(run: Run, verdict: str, as_json: bool) -> int:
 def _render(run: Run, fmt: str, output: str) -> int:
     """Rebuild a finished run's report and print it, or write it to `output`."""
     markdown, data = report.rerender(run)
-    text = markdown if fmt == "md" else json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+    writers = {"docx": report.write_docx, "pdf": report.write_pdf}
+    if fmt in writers and not output:
+        raise RunError(f"--format {fmt} needs --output")
+    if fmt == "md":
+        text = markdown
+    elif fmt == "html":
+        text = report.to_html(data)
+    else:
+        text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
     if not output:
-        if fmt == "docx":
-            raise RunError("--format docx needs --output")
         sys.stdout.write(text)
         return 0
     target = Path(output).expanduser().resolve()
     if target.is_relative_to(run.path.resolve()):
         raise RunError("finished runs are immutable; choose an --output outside the run directory")
-    if fmt == "docx":
-        report.write_docx(data, target)
+    if fmt in writers:
+        writers[fmt](data, target)
     else:
         target.write_text(text, encoding="utf-8")
     for warning in data["warnings"]:
@@ -264,8 +270,9 @@ def _parser() -> argparse.ArgumentParser:
 
     render = commands.add_parser("render", help="rebuild a finished run's report")
     render.add_argument("run_id")
-    render.add_argument("--format", choices=["md", "json", "docx"], default="md",
-                        help="docx needs --output and the docx extra")
+    render.add_argument("--format", choices=["md", "json", "html", "docx", "pdf"], default="md",
+                        help="docx and pdf need --output; docx needs the docx extra, pdf a "
+                             "Chromium-family browser")
     render.add_argument("-o", "--output", default="", help="write here instead of stdout")
 
     replay = commands.add_parser(

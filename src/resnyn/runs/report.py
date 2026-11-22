@@ -3,12 +3,16 @@
 The host writes the prose and cites ledger claims inline as [c3]. `build` links that
 prose to the ledger (sentence -> claims -> verified quotes -> sources) and records every
 problem it finds (unknown claim ids, citing claims judged unsupported, sentences that cite
-nothing, sections resting on one source) instead of hiding them. The Markdown and Word
-renderers read only that structure, so report.json alone is enough to re-render.
+nothing, sections resting on one source) instead of hiding them. The Markdown, HTML, Word
+and PDF renderers read only that structure, so report.json alone is enough to re-render.
 """
 
+import html
 import json
 import re
+import shutil
+import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +23,45 @@ _CITE = re.compile(r"\[(c\d+(?:\s*,\s*c\d+)*)\]")
 _CODE_BLOCK = re.compile(r"```.*?(?:```|\Z)", re.DOTALL)
 _FOOTNOTE_REF = re.compile(r"\[\^(\d+)\]:?")
 _XML_ILLEGAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+_FOOTNOTE_DEF = re.compile(r"\[\^(\d+)\]: (.*)")
+_HEADING = re.compile(r"(#{1,6}) (.*)")
+_LIST_ITEM = re.compile(r"([-*]|\d+\.) (.*)")
+_TABLE_RULE = re.compile(r":?-+:?")
+# Runs on escaped text. Only http(s) targets become links, so a source URL such as
+# javascript:... stays literal text. The label may hold one level of brackets.
+_MD_LINK = re.compile(r"\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\((https?://[^\s)]+)\)")
+_INLINE = [(_MD_LINK, r'<a href="\2">\1</a>'),
+           (re.compile(r"\[\^(\d+)\]"), r'<sup><a href="#fn\1">\1</a></sup>'),
+           (re.compile(r"\*\*(.+?)\*\*"), r"<strong>\1</strong>"),
+           (re.compile(r"\*([^*\s][^*]*)\*"), r"<em>\1</em>"),
+           (re.compile(r"`([^`]+)`"), r"<code>\1</code>")]
+# The policy stops the page loading anything, whatever a source title or quote contains.
+_HTML_HEAD = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>{title}</title>
+<style>
+body {{ max-width: 46rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5;
+       font-family: Georgia, serif; color: #1a1a1a; }}
+h1, h2, h3 {{ font-family: system-ui, sans-serif; line-height: 1.25; }}
+table {{ border-collapse: collapse; }}
+th, td {{ border: 1px solid #999; padding: 0.25rem 0.5rem; text-align: left; vertical-align: top; }}
+pre {{ white-space: pre-wrap; background: #f4f4f4; padding: 0.5rem; }}
+.fn {{ font-size: 0.85rem; overflow-wrap: anywhere; }}
+a {{ color: #0b57d0; }}
+</style>
+</head>
+<body>
+"""
+# Chromium-family browsers that can print a page to PDF without a window.
+_BROWSERS = ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable",
+             "microsoft-edge", "brave-browser",
+             "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+             "/Applications/Chromium.app/Contents/MacOS/Chromium",
+             "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+             "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser")
 # Shorter sentences are mostly transitions and headings-in-prose, not statements of fact.
 MIN_SENTENCE_WORDS = 8
 # Version of the report.json layout (results.Report). 2 added statements and sources.
@@ -208,6 +251,122 @@ def to_markdown(report: dict[str, Any]) -> str:
         lines.append(f"[^{claim['number']}]: {' · '.join(parts)}")
     lines.append("")
     return "\n".join(lines)
+
+
+def to_html(report: dict[str, Any]) -> str:
+    """Render the report as one self-contained HTML page: no scripts, nothing loaded.
+
+    Citations link to their footnotes, where the quote and its source are. All text is
+    escaped, since source titles, URLs and quotes are third-party.
+    """
+    out: list[str] = []
+    block: list[str] = []  # items of the paragraph, list, table or code block being read
+    kind = ""
+
+    def close() -> None:
+        """Write out the open block, if any."""
+        nonlocal kind
+        if kind == "p":
+            out.append("<p>" + "\n".join(block) + "</p>")
+        elif kind in ("ul", "ol"):
+            out.append(f"<{kind}>" + "".join(f"<li>{item}</li>" for item in block) + f"</{kind}>")
+        elif kind == "pre":
+            out.append("<pre>" + "\n".join(block) + "</pre>")
+        elif kind == "table":
+            rows = [[cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip("|"))]
+                    for line in block]
+            header = len(rows) > 1 and all(_TABLE_RULE.fullmatch(cell) for cell in rows[1])
+            out.append("<table>")
+            for index, row in enumerate(rows):
+                if header and index == 1:
+                    continue
+                tag = "th" if header and index == 0 else "td"
+                out.append("<tr>" + "".join(f"<{tag}>{_inline(c)}</{tag}>" for c in row) + "</tr>")
+            out.append("</table>")
+        block.clear()
+        kind = ""
+
+    def add(to: str, item: str) -> None:
+        """Append `item` to the open block of kind `to`, closing a block of another kind."""
+        nonlocal kind
+        if kind != to:
+            close()
+            kind = to
+        block.append(item)
+
+    # ponytail: walks the Markdown rendering line by line, like write_docx. Covers what
+    # reports contain (headings, paragraphs, lists, pipe tables, fenced code, links, bold);
+    # nested lists and block quotes come out as plain paragraphs.
+    for raw in to_markdown(report).splitlines():
+        line = raw.strip()
+        if line.startswith("```"):
+            fence_closes = kind == "pre"
+            close()
+            kind = "" if fence_closes else "pre"
+            continue
+        if kind == "pre":
+            block.append(html.escape(_XML_ILLEGAL.sub("", raw)))
+            continue
+        heading, footnote, item = (_HEADING.match(line), _FOOTNOTE_DEF.match(line),
+                                   _LIST_ITEM.match(line))
+        if not line:
+            close()
+        elif heading:
+            close()
+            level = len(heading.group(1))
+            out.append(f"<h{level}>{_inline(heading.group(2))}</h{level}>")
+        elif footnote:
+            close()
+            number = footnote.group(1)
+            out.append(f'<p class="fn" id="fn{number}"><sup>{number}</sup> '
+                       f"{_inline(footnote.group(2))}</p>")
+        elif item:
+            add("ul" if item.group(1) in "-*" else "ol", _inline(item.group(2)))
+        elif line.startswith("|"):
+            add("table", line)
+        else:
+            # two trailing spaces are a Markdown line break
+            add("p", _inline(line) + ("<br>" if raw.endswith("  ") else ""))
+    close()
+    title = html.escape(_XML_ILLEGAL.sub("", report["title"].strip() or report["question"]))
+    return _HTML_HEAD.format(title=title) + "\n".join(out) + "\n</body>\n</html>\n"
+
+
+def write_pdf(report: dict[str, Any], path: Path) -> None:
+    """Write the report as a PDF at `path` by printing the HTML page with a headless browser.
+
+    Needs Chrome, Chromium, Edge or Brave installed; no Python package. The browser gets
+    a throwaway profile and a page that can load nothing, so it makes no request for the
+    report's content.
+    """
+    browser = next((found for name in _BROWSERS if (found := shutil.which(name))), None)
+    if browser is None:
+        raise RunError("PDF output needs Chrome, Chromium, Edge or Brave to print the report; "
+                       "none was found. Use --format html and print it from any browser.")
+    with tempfile.TemporaryDirectory() as scratch:
+        page, printed = Path(scratch, "report.html"), Path(scratch, "report.pdf")
+        page.write_text(to_html(report), encoding="utf-8")
+        try:
+            # Both spellings of "no header or footer": the flag was renamed in Chrome 112.
+            subprocess.run(
+                [browser, "--headless", "--disable-gpu", "--no-pdf-header-footer",
+                 "--print-to-pdf-no-header", f"--user-data-dir={Path(scratch, 'profile')}",
+                 f"--print-to-pdf={printed}", page.as_uri()],
+                check=True, capture_output=True, timeout=120)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise RunError(f"{Path(browser).name} could not print the report: {exc}") from exc
+        if not printed.is_file():
+            raise RunError(f"{Path(browser).name} ran but wrote no PDF")
+        shutil.copyfile(printed, path)
+
+
+def _inline(text: str) -> str:
+    """Escape one line of report Markdown and turn its links, footnote marks, bold,
+    emphasis and code spans into HTML."""
+    out = html.escape(_XML_ILLEGAL.sub("", text))
+    for pattern, replacement in _INLINE:
+        out = pattern.sub(replacement, out)
+    return out
 
 
 def write_docx(report: dict[str, Any], path: Path) -> None:

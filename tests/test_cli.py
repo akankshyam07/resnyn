@@ -1,6 +1,7 @@
 """Tests for the resnyn command: inspect, render and doctor read runs without changing them."""
 
 import json
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -98,6 +99,55 @@ def test_render_writes_a_word_file_from_the_report(finished_run, tmp_path, capsy
     with patch.dict("sys.modules", {"docx": None}):
         assert cli.main(["render", finished_run.id, "--format", "docx", "-o", str(target)]) == 2
     assert "resnyn[docx]" in capsys.readouterr().err
+
+
+def test_render_html_escapes_third_party_text_and_links_citations(finished_run, capsys):
+    stored = json.loads((finished_run.path / "report.json").read_text())
+    stored["sources"][0].update(title="<script>alert(1)</script>", url="javascript:alert(1)")
+    stored["sections"][0]["body"] = (
+        "HNSW is fast [c1].\n\n| index | p95 |\n|---|---|\n| HNSW | 4 ms [c1] |\n\n"
+        "```\nSET <x> = 1;\n```\n\n1. first\n2. see [the docs](https://example.com/?a=1&b=2)")
+    page = report.to_html(stored)
+    assert "<script" not in page and "&lt;script&gt;alert(1)&lt;/script&gt;" in page
+    assert "href=\"javascript" not in page  # only http(s) URLs become links
+    assert "default-src 'none'" in page and "<h1>Pgvector vs Pinecone</h1>" in page
+    assert 'HNSW is fast <sup><a href="#fn1">1</a></sup>.' in page
+    assert "<tr><th>index</th><th>p95</th></tr>" in page and "<td>HNSW</td>" in page
+    assert "<pre>SET &lt;x&gt; = 1;</pre>" in page
+    assert '<ol><li>first</li><li>see <a href="https://example.com/?a=1&amp;b=2">the docs</a>' in page
+    assert '<p class="fn" id="fn1"><sup>1</sup> <em>supported</em> · “HNSW queries' in page
+
+    assert cli.main(["render", finished_run.id, "--format", "html"]) == 0
+    out = capsys.readouterr().out
+    # the escape character in the stored source title is dropped
+    assert "\x1b" not in out and '<a href="https://example.com/a">' in out
+    assert "<strong>Question:</strong> pgvector or Pinecone?<br>" in out
+
+
+def test_render_prints_a_pdf_with_a_headless_browser(finished_run, tmp_path, capsys):
+    target = tmp_path / "out.pdf"
+    assert cli.main(["render", finished_run.id, "--format", "pdf"]) == 2
+    assert "needs --output" in capsys.readouterr().err
+    with patch("resnyn.runs.report.shutil.which", return_value=None):
+        assert cli.main(["render", finished_run.id, "--format", "pdf", "-o", str(target)]) == 2
+    assert "--format html" in capsys.readouterr().err and not target.exists()
+
+    def fake_browser(command, **kwargs):
+        """Stands in for Chrome: checks the page it was given, writes the PDF it was asked for."""
+        page = Path(command[-1].removeprefix("file://"))
+        assert "<h1>Pgvector vs Pinecone</h1>" in page.read_text()
+        assert any(arg.startswith("--user-data-dir=") for arg in command)
+        printed = next(arg for arg in command if arg.startswith("--print-to-pdf="))
+        Path(printed.split("=", 1)[1]).write_bytes(b"%PDF-1.4 fake")
+
+    with (patch("resnyn.runs.report.shutil.which", return_value="/usr/bin/chromium"),
+          patch("resnyn.runs.report.subprocess.run", side_effect=fake_browser) as run_browser):
+        assert cli.main(["render", finished_run.id, "--format", "pdf", "-o", str(target)]) == 0
+        assert target.read_bytes() == b"%PDF-1.4 fake" and run_browser.call_count == 1
+        run_browser.side_effect = None  # a browser that exits cleanly without printing
+        assert cli.main(["render", finished_run.id, "--format", "pdf",
+                         "-o", str(tmp_path / "none.pdf")]) == 2
+    assert "wrote no PDF" in capsys.readouterr().err
 
 
 def test_render_and_inspect_report_errors(capsys):
