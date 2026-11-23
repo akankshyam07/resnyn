@@ -20,6 +20,11 @@ PROTOCOL = """\
    - `fetch(run_id, url)` stores a page or PDF; `add_source(run_id, url, title, text)`
      stores text you fetched yourself. Both return a doc_id and a short preview, not the
      whole text.
+   - When fetch fails, its error names the cause (bot check, CAPTCHA, JavaScript-only
+     page, paywall) and a next route: an official API, an open-access copy via
+     search_papers, or your own browser tool followed by add_source. Take that route;
+     never disguise requests to get past a block, and leave CAPTCHAs and logins to the
+     user.
    Prefer primary sources (papers, official docs, specs, filings, changelogs) over
    blogs and aggregators. Search for evidence AGAINST your emerging answer too.
 4. `find_passages(run_id, query, doc_ids?)` returns exact spans. Read them.

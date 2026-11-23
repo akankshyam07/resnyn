@@ -537,3 +537,41 @@ async def test_profile_through_mcp_client(runs_dir):
     # a report.json written before profiles existed still renders
     del stored["profile"]
     assert report_module.to_markdown(stored).startswith("# T")
+
+
+async def test_fetch_explains_bot_block_and_suggests_api():
+    """A Cloudflare 403 names the cause and the official API route, never a disguise."""
+    from resnyn.sources import fetch as fetch_mod
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(403, headers={"server": "cloudflare", "cf-ray": "abc"},
+                              text="<title>Just a moment...</title>challenge-platform")
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    with patch("resnyn.tools.deep_read._resolve_hostname", return_value=["93.184.216.34"]):
+        with pytest.raises(fetch_mod.FetchError) as err:
+            await fetch_mod.fetch("https://stackoverflow.com/questions/231767/yield", client)
+    message = str(err.value)
+    assert "Cloudflare browser check" in message
+    assert "api.stackexchange.com/2.3/questions/231767/answers?site=stackoverflow" in message
+
+
+def test_alternative_routes():
+    from resnyn.sources.fetch import alternative_route
+
+    assert "search_papers" in alternative_route("https://www.sciencedirect.com/science/x")
+    assert alternative_route("https://example.com/a").startswith("open it in your own browser")
+
+
+async def test_fetch_refuses_javascript_shell():
+    from resnyn.sources import fetch as fetch_mod
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, headers={"content-type": "text/html"},
+                              text="<title>App</title><noscript>Enable JavaScript</noscript>"
+                                   "<p>Loading posts</p>")
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    with patch("resnyn.tools.deep_read._resolve_hostname", return_value=["93.184.216.34"]):
+        with pytest.raises(fetch_mod.FetchError, match="needs JavaScript"):
+            await fetch_mod.fetch("https://www.reddit.com/r/ml/", client)

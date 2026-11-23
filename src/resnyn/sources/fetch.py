@@ -57,6 +57,73 @@ class FetchError(RuntimeError):
     """The URL couldn't be fetched or turned into text; the message says why."""
 
 
+# How much of an error body to read when working out why a site refused us.
+_DIAGNOSE_BYTES = 64 * 1024
+# An HTML page with fewer words than this that also asks for JavaScript is an app shell,
+# not the content the host asked for.
+_MIN_SHELL_WORDS = 80
+_NEEDS_JS = re.compile(rb"enable javascript|javascript is (?:required|disabled)|<noscript",
+                       re.IGNORECASE)
+_PAPER_HOSTS = ("sciencedirect.com", "ieeexplore.ieee.org", "ssrn.com", "researchgate.net",
+                "springer.com", "wiley.com", "tandfonline.com", "jstor.org", "acm.org",
+                "nature.com", "sagepub.com", "academic.oup.com")
+_STACK_QUESTION = re.compile(r"^https?://(?:www\.)?(stackoverflow|superuser|serverfault|"
+                             r"[a-z]+\.stackexchange)\.com/questions/(\d+)")
+_BROWSER_HINT = ("open it in your own browser tool (if the host has one) and store the "
+                 "text with add_source")
+
+
+def diagnose_block(url: str, status: int, headers: httpx.Headers, head: bytes) -> str:
+    """Explain an HTTP error: who refused the request, and which legitimate route to try next.
+
+    resnyn never disguises itself to get past bot protection; the message points the host
+    at an official API, an open-access copy, or its own browser instead.
+    """
+    lower = head.lower()
+    server = headers.get("server", "").lower()
+    if "x-datadome" in headers or "datadome" in server or b"datadome" in lower:
+        cause = "blocked by DataDome bot protection"
+    elif "cf-ray" in headers or server == "cloudflare":
+        cause = ("blocked by a Cloudflare browser check" if b"challenge-platform" in lower
+                 or b"just a moment" in lower else "refused by Cloudflare")
+    elif status in (401, 402):
+        cause = "needs a login or subscription"
+    elif status == 429:
+        cause = "rate limited; wait before retrying"
+    elif status == 403:
+        cause = "refused (likely bot protection or a paywall)"
+    else:
+        return f"HTTP {status}"
+    if b"captcha" in lower:
+        cause += " with a CAPTCHA"
+    return f"HTTP {status}: {cause}. Next: {alternative_route(url)}"
+
+
+def alternative_route(url: str) -> str:
+    """The best legitimate next step for a URL whose page can't be fetched directly."""
+    host = (httpx.URL(url).host or "").lower()
+    stack = _STACK_QUESTION.match(url)
+    if stack:
+        site = stack.group(1).removesuffix(".stackexchange")
+        return (f"fetch the official API instead: https://api.stackexchange.com/2.3/questions/"
+                f"{stack.group(2)}/answers?site={site}&filter=withbody&sort=votes; or "
+                + _BROWSER_HINT)
+    if any(host == h or host.endswith("." + h) for h in _PAPER_HOSTS):
+        return ("search_papers with the paper's title or DOI and fetch an open-access "
+                "pdf_url (arXiv, PubMed Central, repository copy); or " + _BROWSER_HINT)
+    return _BROWSER_HINT
+
+
+def _require_readable(page: FetchedPage, body: bytes) -> None:
+    """Refuse an HTML app shell that only renders its content with JavaScript."""
+    if page["content_type"] != "text/html":
+        return
+    words = len(page["text"].split())
+    if words == 0 or (words < _MIN_SHELL_WORDS and _NEEDS_JS.search(body)):
+        raise FetchError(f"the page needs JavaScript to show its content ({words} words "
+                         f"without it). Next: {alternative_route(page['url'])}")
+
+
 class _TextExtractor(HTMLParser):
     """Collect visible text from HTML, dropping navigation, scripts and other chrome."""
 
@@ -180,7 +247,13 @@ async def fetch(
                     current = urljoin(current, location)
                     continue
                 if response.status_code >= 400:
-                    raise FetchError(f"HTTP {response.status_code}")
+                    head = bytearray()
+                    async for chunk in response.aiter_bytes():
+                        head.extend(chunk)
+                        if len(head) >= _DIAGNOSE_BYTES:
+                            break
+                    raise FetchError(diagnose_block(current, response.status_code,
+                                                    response.headers, bytes(head)))
                 body = bytearray()
                 async for chunk in response.aiter_bytes():
                     body.extend(chunk)
@@ -190,6 +263,7 @@ async def fetch(
                 encoding = response.encoding or "utf-8"
                 final_url = safe_source_url(current)
                 page = _to_page(final_url, bytes(body), content_type, encoding)
+                _require_readable(page, bytes(body))
                 # Cached only once extraction worked, so an unreadable body is retried.
                 stored = cache.store(url, final_url, bytes(body), content_type, encoding)
                 return {**page, "body_sha256": stored["sha256"], "cached_at": ""}
