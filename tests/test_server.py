@@ -63,9 +63,10 @@ async def test_every_tool_declares_a_typed_output_schema():
     from fastmcp import Client
 
     from resnyn import server
+    from tests.conftest import _output_schema
 
     async with Client(server.mcp) as client:
-        schemas = {t.name: t.outputSchema for t in await client.list_tools()}
+        schemas = {t.name: _output_schema(t) for t in await client.list_tools()}
 
     for name, schema in schemas.items():
         result = schema["properties"]["result"] if schema.get("x-fastmcp-wrap-result") else schema

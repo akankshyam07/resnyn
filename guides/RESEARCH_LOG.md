@@ -2,6 +2,42 @@
 
 Findings from the scheduled research passes that steer resnyn's roadmap. Newest first.
 
+## 2026-11-23 (second pass)
+
+One search for deep-research and citation papers again found nothing newer than the
+entries below (DEER, DeepFact, "Cited but Not Verified" are logged). The host-side search
+answered the open question from the first pass: FastMCP 4 ships MCP 2026-07-28. This pass
+checked resnyn against it and fixed the one break.
+
+### FastMCP 4 serves MCP 2026-07-28 with per-connection fallback
+<https://gofastmcp.com/development/v4-notes/protocol-2026> and
+<https://gofastmcp.com/getting-started/upgrading> (FastMCP docs, search snippets; PyPI
+lists fastmcp 4.2.5 over `mcp` 2.3.0, checked with `pip index`)
+
+- Finding: FastMCP 4 is GA and serves the sessionless 2026-07-28 revision and the older
+  handshake revisions from one server, chosen per connection. Server-initiated requests
+  are gone in the new revision; `ctx.sample` is removed and `ctx.elicit` raises on it.
+  MCP SDK 2 renames camelCase model fields (`clientInfo` -> `client_info`,
+  `outputSchema` -> `output_schema`).
+- Checked here, in a scratch venv with fastmcp 4.2.5: the suite passed except the test
+  that the host's name lands in the manifest. `_host` read `client_params.clientInfo`, so
+  under SDK 2 every run recorded no host and `resnyn eval --by host` lost its label.
+  Because pyproject asks only for `fastmcp>=2.0.0`, a fresh install already gets 4.x, so
+  this was live for new users. After the fix, 178 tests pass on fastmcp 4.2.5 and on
+  3.4.2. Driven over stdio with the fastmcp 4 client, resnyn negotiated 2026-07-28,
+  listed 19 tools and all five playbook prompts, and recorded the client in the manifest.
+- Not verified: Claude Code 2.1.296 against a fastmcp 4 resnyn (no `claude -p` run was
+  made, to avoid a billed model call). resnyn uses no sampling, elicitation or roots, so
+  the removed features don't touch it.
+- Implication: resnyn can move to 2026-07-28 without code changes beyond the field
+  rename. The local editable install still runs fastmcp 3.4.2; upgrading it is the
+  owner's call (`pip install -U fastmcp` in the 3.11 framework Python).
+- Separate, pre-existing: `test_replay_reports_a_changed_cached_page` fails whenever the
+  `extract` extra is installed (trafilatura rejects the rewritten one-line page, the
+  stdlib extractor takes over, and replay stops at the fetch, correctly). The test
+  assumes a core-only install.
+- Roadmap: the open question on MCP 2026-07-28 is updated.
+
 ## 2026-11-23
 
 Five searches (deep-research benchmarks, citation verification, long-form factuality,

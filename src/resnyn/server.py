@@ -216,7 +216,9 @@ def _host(ctx: Context) -> dict[str, str] | None:
 
     "model" is added when RESNYN_HOST_MODEL is set: what the host was asked to use.
     """
-    info = getattr(getattr(ctx.session, "client_params", None), "clientInfo", None)
+    params = getattr(ctx.session, "client_params", None)
+    # MCP SDK 2 (fastmcp 4) renamed clientInfo to client_info.
+    info = getattr(params, "client_info", None) or getattr(params, "clientInfo", None)
     if info is None:
         return None
     # The client writes these itself; they are stored short and printed through _plain.
