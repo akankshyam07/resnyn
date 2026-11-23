@@ -82,12 +82,22 @@ _ORIGINS = {"fetch": "fetched by resnyn", "host": "text supplied by the host age
             "local": "local file"}
 
 
-def render(run: Run, title: str, sections: list[dict[str, str]], summary: str) -> dict[str, Any]:
-    """Write report.md / report.json for `run`, mark it finished, and return paths + warnings."""
+def render(
+    run: Run, title: str, sections: list[dict[str, str]], summary: str, dry_run: bool = False
+) -> dict[str, Any]:
+    """Write report.md / report.json for `run`, mark it finished, and return paths + warnings.
+
+    With `dry_run` nothing is written and the run stays open: the host gets the same
+    stats and warnings while it can still fix the prose or research a thin section.
+    """
     run._require_open()
     if not sections:
         raise RunError("finish_run needs at least one section")
     finished_at = _now()
+    if dry_run:
+        report = build(run, title, sections, summary, finished_at)
+        return {"report_md": "", "report_json": "", "finished": False,
+                "stats": report["stats"], "warnings": report["warnings"]}
     markdown, report = compose(run, title, sections, summary, finished_at)
     report_md = run.path / "report.md"
     report_md.write_text(markdown, encoding="utf-8")
@@ -99,6 +109,7 @@ def render(run: Run, title: str, sections: list[dict[str, str]], summary: str) -
     return {
         "report_md": str(report_md),
         "report_json": str(run.path / "report.json"),
+        "finished": True,
         "stats": report["stats"],
         "warnings": report["warnings"],
     }

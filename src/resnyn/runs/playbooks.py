@@ -43,10 +43,12 @@ PROTOCOL = """\
 9. Write section by section using `get_section_evidence(run_id, section)`. Cite claims
    inline as [c3] or [c1, c4]. Only cite claims judged supported or partial; say
    explicitly when a point is contested or rests on one source.
-10. `finish_run(run_id, title, summary, sections=[{heading, body}])` and give the user the
-    report path, the quality line and any warnings (uncited sentences, single-source
-    sections). If the run has a report profile, its section headings are listed at the
-    end of this text: use them.
+10. `finish_run(run_id, title, summary, sections=[{heading, body}], dry_run=true)` first:
+    it returns the warnings (uncited sentences, single-source sections, unjudged or
+    unsupported citations) without closing the run. Fix the prose, or research and cite
+    more, then call `finish_run` again without `dry_run` and give the user the report
+    path, the quality line and any warnings left. If the run has a report profile, its
+    section headings are listed at the end of this text: use them.
 
 `get_run(run_id)` returns compact state at any time — use it after context compaction
 instead of re-fetching sources.

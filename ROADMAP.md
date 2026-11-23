@@ -308,6 +308,13 @@ Each phase ends with a working, tested project and a changelog entry.
   (near-duplicates collapsed) is flagged. `report.json` stores the uncited sentences and
   source ids per section. These stay warnings: the run is already closed when they
   appear, so a pre-flight check before `finish_run` is the natural follow-up.
+- [x] Pre-flight check: `finish_run(..., dry_run=true)` builds the report from the draft
+  and returns the same stats and warnings without writing `report.md` / `report.json` or
+  closing the run, so the host can cite, rewrite or research a thin section while that is
+  still possible. Results gain `finished`. The playbooks, the Claude Code skill and the
+  Codex snippet tell the host to dry-run first. The trace records `dry_run`; replay skips
+  `finish_run` either way. This answers the open question on enforcement for now: warn,
+  but before the run closes, rather than reject.
 - [x] Report profiles for research outputs; the old product templates (PRD, architecture,
   security, frontend spec, feature ticket) move to an optional `legacy` profile set.
   A profile (`runs/profiles.py`) is a short list of section headings with one line on what
@@ -423,7 +430,8 @@ Each phase ends with a working, tested project and a changelog entry.
 ## 7. Open questions
 
 - How much structure to enforce on the host: should `finish_run` reject sections that
-  contain uncited factual sentences, or only warn?
+  contain uncited factual sentences, or only warn? For now it warns, and `dry_run` lets
+  the host see the warnings before the run closes.
 - Which public benchmarks to adapt first, given licensing and run time.
 - Whether to keep the YouTube transcript source at all once vision annotation is gone.
 - Whether Notion export stays in-tree or moves to a separate plugin package.

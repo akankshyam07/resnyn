@@ -82,7 +82,7 @@ Your agent drives a **run**; resnyn stores everything about it and checks the ev
 | `check_sufficiency` | per section: enough supported claims from enough independent sources? |
 | `get_section_evidence` | everything needed to write one section, without re-reading sources |
 | `get_run` / `list_runs` | compact run state (for resuming after context compaction) / recent runs |
-| `finish_run` | renders `report.md` + `report.json` with quoted footnotes, a source list that says which URLs resnyn fetched itself, quality stats and warnings (unknown or unsupported citations, sentences that cite no claim, sections resting on one source, sections the run's profile expects but the report lacks). `report.json` links each sentence to its claims, quotes (passage ids and offsets) and sources |
+| `finish_run` | renders `report.md` + `report.json` with quoted footnotes, a source list that says which URLs resnyn fetched itself, quality stats and warnings (unknown or unsupported citations, sentences that cite no claim, sections resting on one source, sections the run's profile expects but the report lacks). `report.json` links each sentence to its claims, quotes (passage ids and offsets) and sources. `dry_run=true` returns the warnings without writing anything or closing the run |
 | `get_playbook` | playbook text, for clients without MCP prompt support; with `profile`, the profile's section list too |
 | `doctor`, `get_research_history` | config check (keys, extras, run directory, fetch cache); v0.1 memory history |
 

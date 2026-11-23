@@ -220,9 +220,13 @@ class RunSummary(TypedDict):
 
 
 class FinishResult(TypedDict):
-    """Paths of the rendered report, final stats and warnings to show the user."""
+    """Paths of the rendered report, final stats and warnings to show the user.
+
+    A dry run writes no report: the paths are empty and `finished` is false.
+    """
     report_md: str
     report_json: str
+    finished: bool
     stats: Stats
     warnings: list[str]
 

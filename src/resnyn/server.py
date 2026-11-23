@@ -665,7 +665,8 @@ def list_runs(limit: int = 20) -> list[RunSummary]:
 
 @mcp.tool()
 def finish_run(
-    run_id: str, title: str, sections: list[dict[str, str]], summary: str = ""
+    run_id: str, title: str, sections: list[dict[str, str]], summary: str = "",
+    dry_run: bool = False,
 ) -> FinishResult:
     """
     Render the final report and close the run.
@@ -675,13 +676,17 @@ def finish_run(
         title:    Report title.
         sections: [{"heading": "...", "body": "markdown citing claims as [c3] or [c1, c4]"}].
         summary:  2-4 sentence answer to the question, also citing claims.
+        dry_run:  Check the draft without writing it or closing the run: same stats and
+                  warnings, so uncited sentences and single-source sections can be fixed first.
 
     Returns:
-        {"report_md", "report_json", "stats", "warnings"}. Show the user the path, the
-        stats and every warning.
+        {"report_md", "report_json", "finished", "stats", "warnings"}. Show the user the
+        path, the stats and every warning. A dry run returns empty paths and
+        "finished": false.
     """
-    return _traced(run_id, "finish_run", {"title": title, "sections": len(sections)},
-                   lambda run: report.render(run, title, sections, summary))
+    return _traced(run_id, "finish_run",
+                   {"title": title, "sections": len(sections), "dry_run": dry_run},
+                   lambda run: report.render(run, title, sections, summary, dry_run))
 
 
 def _register_playbook_prompts() -> None:

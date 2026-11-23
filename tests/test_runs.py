@@ -539,6 +539,34 @@ async def test_profile_through_mcp_client(runs_dir):
     assert report_module.to_markdown(stored).startswith("# T")
 
 
+async def test_finish_run_dry_run_warns_without_closing(runs_dir):
+    """A dry run returns the warnings of the draft and leaves the run open and unwritten."""
+    from fastmcp import Client
+
+    from resnyn.server import mcp
+    from tests.conftest import call
+
+    async with Client(mcp) as client:
+        run_id = (await call(client, "start_run", {"question": "Dry?"}))["run_id"]
+        sections = [{"heading": "Findings",
+                     "body": "This sentence states a fact without citing any claim at all."}]
+        draft = await call(client, "finish_run", {
+            "run_id": run_id, "title": "T", "sections": sections, "dry_run": True})
+        assert draft["finished"] is False and draft["report_md"] == ""
+        assert any("1 of 1 sentences cite no claims" in w for w in draft["warnings"])
+        assert not (runs_dir / run_id / "report.json").exists()
+        assert (await call(client, "get_run", {"run_id": run_id}))["manifest"]["status"] == "open"
+
+        done = await call(client, "finish_run", {
+            "run_id": run_id, "title": "T", "sections": sections})
+        assert done["finished"] is True and done["warnings"] == draft["warnings"]
+        assert (runs_dir / run_id / "report.json").exists()
+
+    trace = [json.loads(line) for line in
+             (runs_dir / run_id / "trace.jsonl").read_text().splitlines()]
+    assert [e["args"].get("dry_run") for e in trace if e["tool"] == "finish_run"] == [True, False]
+
+
 async def test_fetch_explains_bot_block_and_suggests_api():
     """A Cloudflare 403 names the cause and the official API route, never a disguise."""
     from resnyn.sources import fetch as fetch_mod

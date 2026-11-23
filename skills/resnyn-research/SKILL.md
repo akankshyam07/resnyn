@@ -47,4 +47,5 @@ headings to use, and `finish_run` warns about any that are missing.
   that appear in it.
 - Call `check_sufficiency` before writing, write each section from
   `get_section_evidence`, and cite claims inline as `[c3]`.
-- After `finish_run`, give the user the report path, the stats and every warning.
+- Call `finish_run` with `dry_run: true` first and fix what its warnings name; then
+  call it for real and give the user the report path, the stats and every warning left.
