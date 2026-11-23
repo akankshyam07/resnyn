@@ -1,6 +1,7 @@
 """Tests for `resnyn replay`: a run's trace re-driven offline must rebuild the same ledger."""
 
 import json
+import sys
 
 import pytest
 
@@ -12,6 +13,12 @@ from tests.test_runs import DOC_A, DOC_B
 
 URL = "https://public.example/pgvector?token=secret"
 HTML = ("<title>Pgvector</title>" + "".join(f"<p>{p}</p>" for p in DOC_A.split("\n\n"))).encode()
+
+
+@pytest.fixture(autouse=True)
+def _stdlib_extractor(monkeypatch):
+    """Hide trafilatura: the expected differences assume the stdlib extractor read the page."""
+    monkeypatch.setitem(sys.modules, "trafilatura", None)
 
 
 @pytest.fixture
