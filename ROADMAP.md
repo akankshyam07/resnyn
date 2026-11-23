@@ -427,3 +427,6 @@ Each phase ends with a working, tested project and a changelog entry.
 - Which public benchmarks to adapt first, given licensing and run time.
 - Whether to keep the YouTube transcript source at all once vision annotation is gone.
 - Whether Notion export stays in-tree or moves to a separate plugin package.
+- When to move to MCP 2026-07-28. resnyn speaks 2025-11-25 (the `mcp` SDK under fastmcp
+  3.4.2); Claude Code 2.1.292+ offers 2026-07-28 by default and falls back for older
+  servers (see `guides/RESEARCH_LOG.md`, 2026-11-23). Upgrade once fastmcp supports it.

@@ -2,6 +2,44 @@
 
 Findings from the scheduled research passes that steer resnyn's roadmap. Newest first.
 
+## 2026-11-23
+
+Five searches (deep-research benchmarks, citation verification, long-form factuality,
+MCP specification, Claude Code MCP changes) found no paper from the last month that is
+not already logged; the newest benchmark hits (DeepWeb-Bench, DRACO, DeepSearchQA,
+DeepFact, DEER) are all in earlier entries. One host-side change was new and was checked
+against this machine. Every roadmap item through phase 5 was already ticked, so nothing
+was built in this pass.
+
+### Claude Code 2.1.292 negotiates MCP 2026-07-28 with stdio servers by default
+<https://mixed-news.com/en/?p=35796> (Oct 2026, third-party report of the release notes;
+read by a fetch subagent) and <https://claude.com/blog/bringing-mcp-2026-07-28-to-claude>
+(Jul 2026, official, covers the spec only and says nothing about stdio negotiation)
+
+- Finding: from 2.1.292, Claude Code offers revision 2026-07-28 to local stdio servers on
+  every install; servers that don't support it connect on the earlier handshake, and a
+  server that fails the probe once is remembered for seven days. `MCP_PROTOCOL_NEGOTIATION=legacy`
+  opts out. Tool names over 128 characters are now dropped with an error.
+- Checked here: the installed `mcp` SDK is 1.27.2 (under fastmcp 3.4.2) and its latest
+  protocol version is 2025-11-25, so resnyn speaks the older revision. Claude Code 2.1.296
+  on this machine still connects to it and lists every resnyn tool, so the fallback works.
+  All resnyn tool names are short.
+- Implication: nothing breaks today, but resnyn depends on the fallback. When fastmcp
+  ships 2026-07-28 support, upgrading is the move; resnyn already keeps state in run
+  directories keyed by `run_id` and uses no sampling, roots or logging, so the stateless
+  core should need no code change. Verify the playbook prompts still list after the
+  upgrade.
+- Roadmap: one line added under open questions; no new item.
+
+### Not opened (unverified, from search snippets only)
+
+- CiteGuard (<https://arxiv.org/abs/2510.17853>, ACL 2026): citation evaluation recast as
+  attribution alignment against the citations a human author would choose. Oct 2025
+  preprint, older than six months.
+- LiveResearchBench (<https://arxiv.org/abs/2510.14240>), Dr. Bench
+  (<https://arxiv.org/abs/2510.02190>): Oct 2025 deep research task sets, older than six
+  months.
+
 ## 2026-11-22 (third pass)
 
 Three searches (deep-research benchmarks, citation verification, context management)
