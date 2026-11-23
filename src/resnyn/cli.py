@@ -210,13 +210,13 @@ def _eval(run_ids: list[str], tasks_file: str, limit: int, as_json: bool,
         raise RunError("no runs to score")
     answered = {s["task"] for s in scores}
     result: dict[str, Any] = {"runs": scores}
-    grouped: dict[str, dict[str, list[dict[str, Any]]]] = {}
     for key in ("playbook", "host"):
-        groups = grouped.setdefault(key, {})
+        groups: dict[str, list[dict[str, Any]]] = {}
         for s in scores:
             groups.setdefault(s[key] or "-", []).append(s)
         result[f"by_{key}"] = {name: {"runs": len(g), **metrics.mean_scores(g)}
                                for name, g in sorted(groups.items())}
+        result[f"paired_by_{key}"] = metrics.paired(scores, key)
     result["tasks_without_run"] = [t["id"] for t in tasks if t["id"] not in answered]
     if as_json:
         print(json.dumps(result, indent=2, ensure_ascii=False))
@@ -228,19 +228,28 @@ def _eval(run_ids: list[str], tasks_file: str, limit: int, as_json: bool,
         "self_reported": ("Self-reported by the host", "The host's verdicts on its own "
                           "evidence, as shares of all claims. A self-assessment, not a score."),
     }
+
+    def tables(columns: dict[str, Any], title: str, scope: str) -> None:
+        """Print one metric table per group, a column of means per playbook or host."""
+        for group in metrics.GROUPS:
+            print(f"\n## {notes[group][0]}{title}\n\n{notes[group][1]} Means per {by}{scope}.\n")
+            print(_row(["metric", *(f"{p} ({m['runs']})" for p, m in columns.items())]))
+            print(_row(["---"] * (len(columns) + 1)))
+            for key in scores[0][group]:
+                print(_row([key, *(_value(m[group][key]) for m in columns.values())]))
+
     print(f"# resnyn eval: {len(scores)} run{'s' if len(scores) != 1 else ''}")
-    for group in metrics.GROUPS:
-        print(f"\n## {notes[group][0]}\n\n{notes[group][1]} Means per {by}.\n")
-        print(_row(["metric", *(f"{p} ({m['runs']})" for p, m in means.items())]))
-        print(_row(["---"] * (len(means) + 1)))
-        for key in scores[0][group]:
-            print(_row([key, *(_value(m[group][key]) for m in means.values())]))
+    tables(means, "", "")
     if len(means) > 1:
         # A mean over different questions says more about the questions than the group.
-        asked = [{normalise(s["question"]) for s in g} for g in grouped[by].values()]
-        print(f"\n{len(set.intersection(*asked))} of {len(set.union(*asked))} questions have "
+        pairs = result[f"paired_by_{by}"]
+        shared, asked = len(pairs["questions"]), len({normalise(s["question"]) for s in scores})
+        print(f"\n{shared} of {asked} questions have "
               f"a run in every {by} column; the means cover all runs, so they compare "
               "like with like only where those numbers match.")
+        if 0 < shared < asked:
+            tables(pairs["means"], ", shared questions only",
+                   f" over the {shared} question{'s' if shared != 1 else ''} every column answered")
     print("\n## Runs\n")
     print(_row(["run", "playbook", "host", "status", "task", "quote validity",
                 "uncited sentences", "supported", "partial", "unsupported"]))

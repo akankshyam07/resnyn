@@ -146,6 +146,31 @@ def mean_scores(scores: list[dict[str, Any]]) -> dict[str, Any]:
             for group in GROUPS}
 
 
+def paired(scores: list[dict[str, Any]], key: str) -> dict[str, Any]:
+    """Means per `key` ("playbook" or "host") over the questions every group has a run for.
+
+    A question counts once per group: several runs of it by one group are averaged before
+    the mean over questions, so a group that repeated a question does not weigh it more.
+    `questions` lists the shared questions with each group's run ids; `means` is empty
+    when no question is shared.
+    """
+    groups: dict[str, dict[str, list[dict[str, Any]]]] = {}
+    for s in scores:
+        question = textutil.normalise(s["question"])
+        groups.setdefault(s[key] or "-", {}).setdefault(question, []).append(s)
+    names = sorted(groups)
+    first = groups[names[0]] if names else {}
+    shared = [q for q in first if all(q in groups[name] for name in names)]
+    return {
+        "questions": [{"question": first[q][0]["question"], "task": first[q][0]["task"],
+                       "runs": {name: [s["run_id"] for s in groups[name][q]] for name in names}}
+                      for q in shared],
+        "means": {name: {"runs": sum(len(groups[name][q]) for q in shared),
+                         **mean_scores([mean_scores(groups[name][q]) for q in shared])}
+                  for name in names} if shared else {},
+    }
+
+
 def _quote_holds(run: Run, item: dict[str, Any], texts: dict[str, str]) -> bool:
     """Whether the stored document still has this quote at the recorded offsets."""
     doc_id = item["doc_id"]

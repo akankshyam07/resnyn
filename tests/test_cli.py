@@ -237,6 +237,39 @@ def test_eval_compares_hosts_side_by_side(finished_run, capsys):
     assert set(result["by_playbook"]) == {"compare"}
 
 
+def test_eval_pairs_hosts_on_the_questions_they_share(finished_run, capsys):
+    """Paired means leave out a question one host never ran and count a repeated one once."""
+    store._open_runs.clear()
+    codex = {"name": "codex", "version": "0.9"}
+    empty = store.Run.create(" PGVECTOR or pinecone? ", "compare", host=codex)
+    repeat = store.Run.create("pgvector or Pinecone?", "compare", host=codex)
+    doc = repeat.add_document("https://example.com/a", "Pgvector notes", DOC_A, origin="fetch")
+    for n in range(4):
+        repeat.add_claim(f"HNSW hits 4 ms ({n}).", [
+            {"doc_id": doc["id"], "quote": "HNSW queries returned in 4 ms at 95% recall"}])
+    store.Run.create("a question only one host ran", "compare")
+
+    assert cli.main(["eval", "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["by_host"]["-"]["checked"]["claims"] == 1.0  # 2 claims and 0, two questions
+    pairs = result["paired_by_host"]
+    (question,) = pairs["questions"]
+    assert question["runs"]["-"] == [finished_run.id]
+    assert sorted(question["runs"]["codex"]) == sorted([empty.id, repeat.id])
+    assert pairs["means"]["-"]["runs"] == 1 and pairs["means"]["-"]["checked"]["claims"] == 2.0
+    assert pairs["means"]["codex"]["runs"] == 2
+    assert pairs["means"]["codex"]["checked"]["claims"] == 2.0  # (0 + 4) / 2, one question
+    # Every run is the same playbook, so there is one column and every question is shared.
+    assert len(result["paired_by_playbook"]["questions"]) == 2
+
+    assert cli.main(["eval", "--by", "host"]) == 0
+    out = capsys.readouterr().out
+    assert "1 of 2 questions have a run in every host column" in out
+    assert "## Checked by resnyn, shared questions only" in out
+    assert "over the 1 question every column answered" in out
+    assert "| metric | - (1) | codex (2) |" in out and "| claims | 2 | 2 |" in out
+
+
 def test_eval_reports_bad_task_files_and_empty_selections(tmp_path, capsys):
     tasks = tmp_path / "tasks.jsonl"
     tasks.write_text('{"question": ""}\n')

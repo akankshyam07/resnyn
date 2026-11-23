@@ -173,7 +173,8 @@ records the MCP client that drove it (`host`: name and version). Clients don't a
 their model, so `bench --model M` passes it to the server as `RESNYN_HOST_MODEL` and it is
 stored beside the name: a label for `resnyn eval --by host`, never a model resnyn calls.
 To compare two hosts, run the same task set once per host and then `resnyn eval --tasks
-tasks.jsonl --by host`; the output says how many questions every host has a run for.
+tasks.jsonl --by host`; the output says how many questions every host has a run for, and
+when only some are shared it repeats the tables over those questions alone.
 
 `replay` repeats every recorded call that changed the run into a scratch copy, using
 only the fetch cache (no network), and compares the result with the run's ledger. A

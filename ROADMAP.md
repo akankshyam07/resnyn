@@ -384,8 +384,15 @@ Each phase ends with a working, tested project and a changelog entry.
   kept in the manifest but do not split the columns. Whenever there are two or more
   columns, the output says how many questions have a run in every one, because a mean
   over different questions compares the questions, not the hosts. Runs from before the
-  manifest kept the client fall under `-`. Not done: a paired per-question table, and
-  recording the model of a run that `bench` did not start or started without `--model`.
+  manifest kept the client fall under `-`. When only some questions are shared, a second
+  pair of tables repeats the means over those questions alone (for playbook columns
+  too), and a question one column ran several times counts once: its runs are averaged
+  first. `--json` carries this as `paired_by_host` / `paired_by_playbook`, with the run
+  ids each column has for every shared question. ResearchQA (arXiv 2607.11074) ranks its
+  eight systems on one fixed question set; the paired tables give that comparison when
+  two bench passes did not complete the same tasks. No significance test: with a handful of questions it
+  would claim more than the data holds. Not done: recording the model of a run that
+  `bench` did not start or started without `--model`.
 - [x] A small offline smoke set in CI using recorded traces (no network, no agent).
   `tests/smoke/` holds one finished run exactly as the MCP tools wrote it (an HTML page, a
   syndicated near-duplicate, host-supplied text, a typography-folded quote, a
