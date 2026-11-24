@@ -27,6 +27,7 @@ from resnyn.runs.results import (
     OpenQuestion,
     OutlineSection,
     PassageHit,
+    PastClaim,
     RunState,
     RunSummary,
     SectionClaim,
@@ -661,6 +662,42 @@ def list_runs(limit: int = 20) -> list[RunSummary]:
         [{"run_id", "question", "status": "open" | "finished", "created_at"}]
     """
     return store.list_runs(max(1, min(limit, 200)))
+
+
+@mcp.tool()
+def search_past_runs(query: str, run_id: str = "", limit: int = 8) -> list[PastClaim]:
+    """
+    Search the verified claims of finished runs, to reuse sources and findings.
+
+    Only claims a past host judged supported or partial are searched (BM25 over the claim
+    and its quotes). To reuse one, fetch its URL into this run (served from the fetch cache
+    when fresh) and add_claim with the same quote; it is checked again here.
+
+    Args:
+        query:  What you're looking for.
+        run_id: The current run, if any: excluded from the search, the call is traced, and
+                hits whose sources this run already stores are marked "in_run".
+        limit:  Max claims (1-50).
+
+    Returns:
+        [{"run_id", "question", "claim_id", "text", "verdict": "supported" | "partial",
+          "evidence": [{"url", "title", "quote"}], "score",
+          "in_run": bool}]  # true when every source is already stored in run_id
+    """
+    def action(run: Run | None) -> list[dict[str, Any]]:
+        stored = {d["url"] for d in run.ledger["documents"]} if run else set()
+        return [
+            {**hit,
+             "evidence": [{"url": e["url"], "title": sanitize_title(e["title"]),
+                           "quote": wrap_untrusted(e["quote"], e["url"])}
+                          for e in hit["evidence"]],
+             "in_run": bool(stored) and all(e["url"] in stored for e in hit["evidence"])}
+            for hit in store.search_past_claims(query, run_id, limit)
+        ]
+
+    if not run_id:
+        return action(None)
+    return _traced(run_id, "search_past_runs", {"query": query, "limit": limit}, action)
 
 
 @mcp.tool()

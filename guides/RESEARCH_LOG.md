@@ -2,6 +2,43 @@
 
 Findings from the scheduled research passes that steer resnyn's roadmap. Newest first.
 
+## 2026-11-23 (third pass)
+
+Three searches (deep-research benchmarks, citation verification with memory reuse, MCP
+specification changes) found two papers not yet logged; the abstracts were read by a
+fetch subagent. No MCP revision after 2026-07-28 was found. Every roadmap item through
+phase 5 was already ticked, so this pass built the first slice of phase 6 (memory).
+
+### Delivered, Not Used: Evaluating Agent Memory at Its Point of Use
+<https://arxiv.org/abs/2611.01718> (Xu, Li, Xu, 1 Nov 2026; abstract only)
+
+- Finding: MemUse scores each memory delivery against what the agent could already see
+  and follows it through later actions. On 8,000 SWE-bench Verified episodes, three
+  memory systems stayed within 0.4 points of a no-memory baseline; most deliveries were
+  irrelevant, most relevant ones went unused, and in two systems most restated content
+  still in view.
+- Implication: a harness that hands past findings to a host should say which ones the
+  host already holds, and hand back checkable evidence (quote + URL) rather than a summary.
+  Built as `search_past_runs`, which marks hits whose sources the current run stores as
+  `in_run`. Not verified: what the full paper recommends as a remedy.
+- Roadmap: phase 6 first bullet built and ticked.
+
+### On-Device Deep Research at 4B: Exposure Bounds Faithfulness, Retrieval Bounds Coverage
+<https://arxiv.org/abs/2607.12257> (Chaganti, 14 Jul 2026; abstract only)
+
+- Finding: with one 4B generator, raising per-source text shown from 400 to 1,500
+  characters lifted cited-claim faithfulness from 0.45 to 0.58, while coverage of the
+  right sources stayed near 0.22 whatever the exposure; retrieval recall is the other lever.
+- Implication: supports resnyn's choice to return whole passages from `find_passages`
+  (not snippets) and to keep previews short only where nothing is cited from them. A
+  future check: warn when a claim's quotes come from a document the host only saw as a
+  preview. No roadmap change.
+
+### Not opened (from search snippets only)
+
+- ADORE (<https://arxiv.org/abs/2601.18267>, Jan 2026): report generation constrained to
+  a claim-evidence memory bank. Close to resnyn's ledger; older than the window.
+
 ## 2026-11-23 (second pass)
 
 One search for deep-research and citation papers again found nothing newer than the

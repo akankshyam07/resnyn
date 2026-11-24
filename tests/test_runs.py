@@ -603,3 +603,50 @@ async def test_fetch_refuses_javascript_shell():
     with patch("resnyn.tools.deep_read._resolve_hostname", return_value=["93.184.216.34"]):
         with pytest.raises(fetch_mod.FetchError, match="needs JavaScript"):
             await fetch_mod.fetch("https://www.reddit.com/r/ml/", client)
+
+
+async def test_search_past_runs_returns_verified_claims_of_finished_runs(runs_dir):
+    from fastmcp import Client
+
+    from resnyn.server import mcp
+    from tests.conftest import call
+
+    async with Client(mcp) as client:
+        old = (await call(client, "start_run", {"question": "Is pgvector fast?"}))["run_id"]
+        await call(client, "add_source", {
+            "run_id": old, "url": "https://example.com/a", "title": "notes", "text": DOC_A})
+        await call(client, "add_source", {
+            "run_id": old, "url": "https://example.com/b", "title": "pine", "text": DOC_B})
+        kept = await call(client, "add_claim", {
+            "run_id": old, "claim": "HNSW answers in 4 ms at 95% recall.",
+            "evidence": [{"doc_id": "d1",
+                          "quote": "HNSW queries returned in 4 ms at 95% recall"}]})
+        await client.call_tool("record_verdict", {
+            "run_id": old, "claim_id": kept["id"], "verdict": "supported"})
+        rejected = await call(client, "add_claim", {
+            "run_id": old, "claim": "HNSW is slow to query on Pinecone.",
+            "evidence": [{"doc_id": "d2", "quote": "Pinecone is a managed vector database"}]})
+        await client.call_tool("record_verdict", {
+            "run_id": old, "claim_id": rejected["id"], "verdict": "unsupported"})
+        # An open run's claims are not yet settled, so it isn't searched.
+        assert await call(client, "search_past_runs", {"query": "HNSW recall"}) == []
+        await call(client, "finish_run", {
+            "run_id": old, "title": "t", "sections": [{"heading": "h", "body": "Fast [c1]."}]})
+
+        new = (await call(client, "start_run", {"question": "pgvector HNSW?"}))["run_id"]
+        hits = await call(client, "search_past_runs", {"run_id": new, "query": "HNSW recall"})
+        assert [(h["run_id"], h["claim_id"]) for h in hits] == [(old, "c1")]
+        assert hits[0]["verdict"] == "supported" and hits[0]["in_run"] is False
+        assert hits[0]["evidence"][0]["url"] == "https://example.com/a"
+        assert "<untrusted_source" in hits[0]["evidence"][0]["quote"]
+
+        await call(client, "add_source", {
+            "run_id": new, "url": "https://example.com/a", "title": "notes", "text": DOC_A})
+        again = await call(client, "search_past_runs", {"run_id": new, "query": "HNSW"})
+        assert again[0]["in_run"] is True
+        # The current run is never its own past.
+        assert await call(client, "search_past_runs", {"run_id": old, "query": "HNSW"}) == []
+
+    tools = [json.loads(line)["tool"]
+             for line in (runs_dir / new / "trace.jsonl").read_text().splitlines()]
+    assert tools.count("search_past_runs") == 2

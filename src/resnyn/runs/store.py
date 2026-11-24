@@ -565,6 +565,50 @@ def list_runs(limit: int = 20) -> list[dict[str, Any]]:
     return out
 
 
+def search_past_claims(query: str, exclude: str = "", limit: int = 8) -> list[dict[str, Any]]:
+    """Rank the judged-true claims of finished runs against `query` with BM25.
+
+    Only claims a host marked supported or partial are searched: the reusable part of an
+    old run is what it verified, not its prose. Each hit carries the quotes and source URLs,
+    so the host can fetch the source into its own run (a cache hit) and re-add the claim,
+    whose quotes are then checked again against that run's stored text.
+    """
+    # ponytail: rescans every finished run per call (O(all claims)); fine for hundreds of
+    # runs, keep a BM25 index file under runs_dir if that stops being true.
+    candidates: list[dict[str, Any]] = []
+    for path in sorted(runs_dir().iterdir(), reverse=True):
+        if path.name == exclude:
+            continue
+        try:
+            manifest = json.loads((path / "manifest.json").read_text("utf-8"))
+            if manifest.get("status") != "finished":
+                continue
+            ledger = json.loads((path / "ledger.json").read_text("utf-8"))
+        except (OSError, ValueError):
+            continue  # not a run directory, or a damaged one; skip rather than fail the search
+        docs = {d["id"]: d for d in ledger.get("documents", [])}
+        for c in ledger.get("claims", []):
+            if c.get("verdict") not in ("supported", "partial"):
+                continue
+            candidates.append({
+                "run_id": path.name,
+                "question": manifest.get("question", ""),
+                "claim_id": c["id"],
+                "text": c["text"],
+                "verdict": c["verdict"],
+                "evidence": [
+                    {"url": docs.get(e["doc_id"], {}).get("url", ""),
+                     "title": docs.get(e["doc_id"], {}).get("title", ""),
+                     "quote": e["quote"]}
+                    for e in c["evidence"]
+                ],
+            })
+    bodies = [c["text"] + "\n" + "\n".join(e["quote"] for e in c["evidence"])
+              for c in candidates]
+    ranked = textutil.bm25_rank(query, bodies)[: max(1, min(limit, 50))]
+    return [{**candidates[i], "score": round(score, 3)} for i, score in ranked]
+
+
 def _domain(url: str) -> str:
     """Host part of a URL, without a leading www."""
     host = re.sub(r"^[a-z]+://", "", url.lower()).split("/")[0]

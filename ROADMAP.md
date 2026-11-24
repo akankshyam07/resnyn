@@ -416,8 +416,17 @@ Each phase ends with a working, tested project and a changelog entry.
   a host researches.
 
 ### Phase 6: Memory, done properly *(optional)*
-- Past ledgers become a searchable local corpus, so a new run can reuse sources and
-  verified claims instead of an old summary.
+- [x] Past ledgers become a searchable local corpus, so a new run can reuse sources and
+  verified claims instead of an old summary. First slice: `search_past_runs(query,
+  run_id?)` ranks the supported and partial claims of finished runs with the same BM25
+  as `find_passages` and returns each with its quotes and source URLs. Nothing is copied
+  between runs: the host fetches the URL into its own run (a fetch-cache hit when fresh)
+  and re-adds the claim, so the quote is checked again against that run's text. Hits
+  whose sources the current run already stores are marked `in_run`: MemUse (arXiv
+  2611.01718) found most memory delivered to agents restated what they could still see
+  or went unused, so resnyn says which hits add nothing new rather than hiding them.
+  Not done: a persisted index (each call rescans finished runs), and passages of past
+  documents that no claim cited.
 - Pluggable vector store; ChromaDB becomes an extra.
 
 ## 6. What stays the same

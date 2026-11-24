@@ -13,6 +13,9 @@ PROTOCOL = """\
 2. `set_outline(run_id, sections)` — 3-7 sections, each a sub-question the report must
    answer. Revise it with another set_outline call as you learn.
 3. Gather sources:
+   - `search_past_runs(query, run_id)` first: claims earlier runs verified, with their
+     quotes and URLs. To reuse one, `fetch` its URL into this run and `add_claim` with
+     the same quote; skip hits marked in_run, whose sources you already hold.
    - `search_papers(query, source="openalex"|"arxiv"|"crossref"|"semantic_scholar")`
      for scholarly work.
    - `add_files(run_id, path)` stores a local file or folder the user points you at.

@@ -219,6 +219,25 @@ class RunSummary(TypedDict):
     created_at: str | None
 
 
+class PastEvidence(TypedDict):
+    """A quote a past run verified, with its source; quote is untrusted."""
+    url: str
+    title: str
+    quote: str
+
+
+class PastClaim(TypedDict):
+    """A supported or partial claim from a finished run, ranked against a query."""
+    run_id: str
+    question: str
+    claim_id: str
+    text: str
+    verdict: Verdict
+    evidence: list[PastEvidence]
+    score: float
+    in_run: bool
+
+
 class FinishResult(TypedDict):
     """Paths of the rendered report, final stats and warnings to show the user.
 
