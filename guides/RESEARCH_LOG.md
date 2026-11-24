@@ -2,6 +2,42 @@
 
 Findings from the scheduled research passes that steer resnyn's roadmap. Newest first.
 
+## 2026-11-24 (second pass)
+
+Three searches (deep-research benchmarks and citation verification, long-form factuality,
+MCP specification) turned up two long-form factuality papers not yet logged; a fetch
+subagent read the abstracts only. No November 2026 arXiv paper on these topics surfaced,
+and 2026-07-28 is still the latest MCP release (a roadmap image may name 2027-03-30 as
+the next target; truncated, not verified). Every roadmap item is still ticked and
+neither find justifies a new one, so this pass built nothing.
+
+### EAVer: Long-Form Factuality Verification as an End-to-End Agentic Policy
+<https://arxiv.org/abs/2609.22223> (Zheng, Zheng, Chang et al., 2 Sep 2026; abstract only)
+
+- Finding: one trained policy (Qwen3-8B) groups related claims, verifies confident groups
+  directly and searches only for the rest, keeping evidence as short memos reused across
+  claims. +2.88 Macro-F1 on VeriFastScore, +4.73 on FaStFact-Bench, about 80% fewer
+  searches than the most search-efficient baseline.
+- Implication: evidence reuse across claims is where verification cost goes; resnyn's
+  ledger already lets many claims cite one stored document and `find_passages` searches
+  stored text without a new fetch, so the eval's tool-call count is the right place to
+  see the saving. Not verified: whether training trajectories are released.
+- Roadmap: no change.
+
+### Beyond Precision: Importance-Aware Recall for Factuality Evaluation in Long-Form LLM Generation
+<https://arxiv.org/abs/2604.03141> (Jafari, Allan, Iyyer, 3 Apr 2026; abstract only)
+
+- Finding: factuality scores check only precision; the paper adds recall against
+  reference facts weighted by relevance and salience. Models score far better on
+  precision than recall, and cover important facts better than the full relevant set.
+  The abstract gives no numbers and names no released dataset.
+- Implication: resnyn's eval measures gold-source recall but not fact recall. Deciding
+  whether a claim covers a reference fact is a judgement, so a keyless harness could at
+  most store weighted `gold_facts` in the task set and leave matching to the host or a
+  human grader. Not verified: the weighting scheme.
+- Roadmap: no change (worth revisiting if a task set with weighted reference facts
+  appears).
+
 ## 2026-11-24
 
 Three searches (deep-research benchmarks, citation verification, MCP specification)
