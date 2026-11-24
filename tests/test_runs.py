@@ -362,11 +362,26 @@ def test_html_to_text_drops_chrome():
     html = ("<html><head><title>Page</title><meta property='article:published_time' "
             "content='2025-03-01'><script>evil()</script></head><body><nav>Menu</nav>"
             "<p>First para.</p><p>Second &amp; last.</p><footer>(c)</footer></body></html>")
-    title, text, published, _ = html_to_text(html)
-    assert title == "Page" and published == "2025-03-01"
+    title, text, published, _, doi = html_to_text(html)
+    assert title == "Page" and published == "2025-03-01" and doi == ""
     assert "First para." in text and "Second & last." in text
     assert "evil" not in text and "Menu" not in text and "(c)" not in text
 
+
+
+@pytest.mark.parametrize("head, doi", [
+    ("<meta name='citation_doi' content='10.1038/s41586-024-07000-1'>",
+     "10.1038/s41586-024-07000-1"),
+    ("<meta name='DC.Identifier' content='ISBN 978-3-16-148410-0'>"
+     "<meta name='dc.identifier' content='doi:10.1000/xyz.123.'>", "10.1000/xyz.123"),
+    ("<meta name='prism.doi' content='https://doi.org/10.1145/3600006'>", "10.1145/3600006"),
+    ("<meta name='description' content='see 10.1000/not.this'>", ""),
+])
+def test_html_to_text_reads_the_declared_doi(head, doi):
+    from resnyn.sources.fetch import html_to_text
+
+    assert html_to_text(f"<html><head>{head}</head><body><p>x</p></body></html>",
+                        extractor="stdlib")[4] == doi
 
 async def test_fetch_revalidates_redirects():
     """A public URL redirecting to a private address must be refused."""

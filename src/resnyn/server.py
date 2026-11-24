@@ -405,7 +405,8 @@ async def fetch(run_id: str, url: str, refresh: bool = False) -> DocumentHandle:
                                      "content_type": page["content_type"],
                                      "extractor": page["extractor"],
                                      "body_sha256": page.get("body_sha256", ""),
-                                     "cached_at": page.get("cached_at", "")})
+                                     "cached_at": page.get("cached_at", ""),
+                                     **({"doi": page["doi"]} if "doi" in page else {})})
     except (RunError, fetch_source.FetchError) as exc:
         raise ToolError(f"fetch failed: {exc}") from exc
     result = _document_handle(run, doc)

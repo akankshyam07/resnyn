@@ -98,7 +98,8 @@ def _fetch(run: Run, copy: Run, args: dict[str, Any], result: dict[str, Any]) ->
     copy.add_document(page["url"], page["title"], page["text"], origin="fetch",
                       meta={"published": page["published"],
                             "content_type": page["content_type"],
-                            "extractor": page["extractor"], "body_sha256": hit["sha256"]})
+                            "extractor": page["extractor"], "body_sha256": hit["sha256"],
+                            **({"doi": page["doi"]} if "doi" in page else {})})
 
 
 def _add_source(run: Run, copy: Run, args: dict[str, Any], result: dict[str, Any]) -> None:

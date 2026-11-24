@@ -376,9 +376,14 @@ Each phase ends with a working, tested project and a changelog entry.
   fragment and trailing slash. Without this an agent that read the PDF of a gold paper
   scored zero recall for it, so recall measured link spelling (CiteCheck, arXiv
   2605.27700, treats a reference whose metadata drifted as a different case from a
-  fabricated one for the same reason: the work is the unit, not the string). Not yet done:
-  the ledger keeps a document's URL and not its DOI, so a gold DOI does not match the
-  publisher's landing page; and a task cannot list alternative gold passages.
+  fabricated one for the same reason: the work is the unit, not the string). A gold DOI
+  also matches the publisher's landing page: `fetch` stores the DOI an HTML page declares
+  in its citation metadata (`citation_doi`, `dc.identifier`, `prism.doi`,
+  `bepress_citation_doi`, the tags Google Scholar indexing asks publishers for) on the
+  document, and eval matches it alongside the URL. This also separates articles whose
+  landing URL is the same once resnyn drops the query string (PLOS serves every article
+  at `/article?id=<doi>`). Text the host stores with `add_source` carries no DOI. Not yet
+  done: a task cannot list alternative gold passages.
 - [x] Compare playbooks side by side; a Markdown summary for PRs. `resnyn eval` prints
   Markdown tables of per-playbook means and a per-run table; `--json` for the data.
 - [x] Compare hosts side by side. `resnyn eval --by host` prints one column of means per
@@ -430,7 +435,14 @@ Each phase ends with a working, tested project and a changelog entry.
   (marked `in_run` the same way). An earlier run often reads more than it cites; that
   reading was lost to later runs until now. Not done: a persisted index (each call
   rescans finished runs and their document text).
-- Pluggable vector store; ChromaDB becomes an extra.
+- [x] Pluggable vector store; ChromaDB becomes an extra. Decided against the vector
+  store, kept the extra. Embedding past ledgers needs an embedding model, and resnyn
+  never runs or calls a model (a local ONNX encoder such as ChromaDB's default is still
+  one, and it downloads weights on first use). The keyless corpus is the BM25 search
+  over finished runs above, which returns checkable quotes, not neighbours by vector
+  similarity. ChromaDB already lives in the `memory` extra and is imported only by
+  `doctor` and `get_research_history`, which read the v0.1 store; nothing writes to it
+  since the v0.1 executor was removed.
 
 ## 6. What stays the same
 

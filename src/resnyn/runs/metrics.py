@@ -12,6 +12,7 @@ Read-only, and like the rest of resnyn it calls no model.
 
 import json
 import re
+from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -123,9 +124,9 @@ def score(run: Run, task: dict[str, Any] | None = None) -> dict[str, Any]:
             "wall_clock_seconds": _seconds(manifest.get("created_at"),
                                            manifest.get("finished_at")),
             "gold_sources_stored": _share(
-                len(gold & {_source_key(d["url"]) for d in documents}), len(gold)),
+                len(gold & _document_keys(documents)), len(gold)),
             "gold_sources_cited": _share(
-                len(gold & {_source_key(d["url"]) for d in documents if d["id"] in cited}),
+                len(gold & _document_keys(d for d in documents if d["id"] in cited)),
                 len(gold)),
             # ponytail: containment after folding fits short reference answers (a name, a
             # number). Grading a long answer takes judgement, which is the host's job.
@@ -220,12 +221,22 @@ def _source_key(url: str) -> str:
     DOI), a DOI is itself however it is written (doi.org link, "doi:" or bare), and any
     other URL loses scheme, www, fragment and trailing slash.
     """
-    # ponytail: the ledger keeps a document's URL, not its DOI, so a gold DOI does not
-    # match the publisher's landing page. Store the DOI on the document when a benchmark
-    # adapter needs that.
     key = re.sub(r"^[a-z]+://(www\.)?", "", url.strip().lower()).split("#")[0].rstrip("/")
     doi = _DOI.match(key)
     arxiv = _ARXIV.search(doi[1] if doi else key.split("?")[0])
     if arxiv:
         return f"arxiv:{arxiv[1]}"
     return f"doi:{doi[1]}" if doi else key
+
+
+def _document_keys(documents: Iterable[dict[str, Any]]) -> set[str]:
+    """Match keys of stored documents: each one's URL, and its DOI when fetch found one.
+
+    The DOI lets a gold DOI match the publisher's landing page the host actually read.
+    """
+    keys: set[str] = set()
+    for d in documents:
+        keys.add(_source_key(d["url"]))
+        if d.get("doi"):
+            keys.add(_source_key(d["doi"]))
+    return keys

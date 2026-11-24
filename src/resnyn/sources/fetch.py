@@ -47,6 +47,8 @@ class FetchedPage(TypedDict):
     content_type: str
     published: str
     extractor: str
+    # The DOI an HTML page declares in its citation metadata, when it declares one.
+    doi: NotRequired[str]
     # Set by fetch only: hash of the raw response body, and when a cached body was
     # downloaded ("" for a fresh download).
     body_sha256: NotRequired[str]
@@ -69,6 +71,10 @@ _PAPER_HOSTS = ("sciencedirect.com", "ieeexplore.ieee.org", "ssrn.com", "researc
                 "nature.com", "sagepub.com", "academic.oup.com")
 _STACK_QUESTION = re.compile(r"^https?://(?:www\.)?(stackoverflow|superuser|serverfault|"
                              r"[a-z]+\.stackexchange)\.com/questions/(\d+)")
+# Citation meta tags publishers set for indexers (Highwire/Google Scholar, Dublin Core,
+# PRISM, bepress); dc.identifier also carries ISBNs and URLs, hence the DOI pattern.
+_DOI_META = {"citation_doi", "dc.identifier", "prism.doi", "bepress_citation_doi"}
+_DOI_PATTERN = re.compile(r"\b10\.\d{4,9}/[^\s\"'<>]+")
 _BROWSER_HINT = ("open it in your own browser tool (if the host has one) and store the "
                  "text with add_source")
 
@@ -132,6 +138,7 @@ class _TextExtractor(HTMLParser):
         self.parts: list[str] = []
         self.title = ""
         self.published = ""
+        self.doi = ""
         self._skip_depth = 0
         self._in_title = False
 
@@ -144,6 +151,9 @@ class _TextExtractor(HTMLParser):
                 self.published = (attr.get("content") or "").strip()
             if key in {"og:title", "citation_title"} and not self.title:
                 self.title = (attr.get("content") or "").strip()
+            if key in _DOI_META and not self.doi:
+                found = _DOI_PATTERN.search(attr.get("content") or "")
+                self.doi = found[0].rstrip(".,;") if found else ""
         if tag in _VOID_TAGS:
             if tag in _BLOCK_TAGS:
                 self.parts.append("\n")
@@ -176,26 +186,27 @@ class _TextExtractor(HTMLParser):
         return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
-def html_to_text(html: str, extractor: str = "") -> tuple[str, str, str, str]:
-    """Return (title, text, published, extractor) for an HTML document.
+def html_to_text(html: str, extractor: str = "") -> tuple[str, str, str, str, str]:
+    """Return (title, text, published, extractor, doi) for an HTML document.
 
     `extractor="stdlib"` skips trafilatura even when it is installed, so a page first
-    read without the extra can be re-extracted the same way.
+    read without the extra can be re-extracted the same way. `doi` is "" unless the
+    page's citation metadata names one.
     """
     parser = _TextExtractor()
     parser.feed(html)
-    title, published = parser.title, parser.published
+    title, published, doi = parser.title, parser.published, parser.doi
     if extractor == "stdlib":
-        return title, parser.text(), published, "stdlib"
+        return title, parser.text(), published, "stdlib", doi
     try:
         import trafilatura
     except ImportError:
-        return title, parser.text(), published, "stdlib"
+        return title, parser.text(), published, "stdlib", doi
     extracted = trafilatura.extract(html, include_comments=False, include_tables=True,
                                     favor_recall=True)
     if extracted and len(extracted) > 200:
-        return title, extracted, published, "trafilatura"
-    return title, parser.text(), published, "stdlib"
+        return title, extracted, published, "trafilatura", doi
+    return title, parser.text(), published, "stdlib", doi
 
 
 def pdf_to_text(data: bytes) -> tuple[str, str]:
@@ -288,9 +299,12 @@ def _to_page(url: str, body: bytes, content_type: str, encoding: str,
                            published="", extractor="pypdf")
     decoded = body.decode(encoding, errors="replace")
     if "html" in content_type or decoded.lstrip()[:15].lower().startswith(("<!doctype", "<html")):
-        title, text, published, extractor = html_to_text(decoded, extractor)
-        return FetchedPage(url=url, title=title, text=text, content_type="text/html",
+        title, text, published, extractor, doi = html_to_text(decoded, extractor)
+        page = FetchedPage(url=url, title=title, text=text, content_type="text/html",
                            published=published, extractor=extractor)
+        if doi:
+            page["doi"] = doi
+        return page
     if content_type.startswith("text/") or content_type in {"application/json",
                                                              "application/xml", ""}:
         return FetchedPage(url=url, title="", text=decoded, content_type=content_type,

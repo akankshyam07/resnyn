@@ -485,3 +485,12 @@ def test_gold_sources_match_across_spellings_of_one_paper(gold, stored):
 ])
 def test_gold_sources_do_not_match_a_different_source(gold, stored):
     assert metrics._source_key(gold) != metrics._source_key(stored)
+
+
+def test_gold_doi_matches_the_landing_page_a_fetch_found_it_on():
+    docs = [{"url": "https://www.nature.com/articles/s41586-024-07000-1",
+             "doi": "10.1038/S41586-024-07000-1"}, {"url": "https://example.com/a"}]
+    keys = metrics._document_keys(docs)
+    assert metrics._source_key("https://doi.org/10.1038/s41586-024-07000-1") in keys
+    assert metrics._source_key("http://example.com/a/") in keys
+    assert len(keys) == 3

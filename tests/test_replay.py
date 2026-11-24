@@ -12,7 +12,7 @@ from resnyn.sources import cache
 from tests.test_runs import DOC_A, DOC_B
 
 URL = "https://public.example/pgvector?token=secret"
-HTML = ("<title>Pgvector</title>" + "".join(f"<p>{p}</p>" for p in DOC_A.split("\n\n"))).encode()
+HTML = ("<title>Pgvector</title><meta name='citation_doi' content='10.1000/PGV.42'>" + "".join(f"<p>{p}</p>" for p in DOC_A.split("\n\n"))).encode()
 
 
 @pytest.fixture(autouse=True)
@@ -67,6 +67,8 @@ def _files(run: store.Run) -> dict[str, bytes]:
 async def test_replay_rebuilds_an_identical_ledger_without_touching_the_run(run, capsys):
     before = _files(run)
     assert [d["origin"] for d in run.ledger["documents"]] == ["fetch", "host", "local"]
+    assert run.ledger["documents"][0]["doi"] == "10.1000/PGV.42"
+    assert "doi" not in run.ledger["documents"][1]
     assert cli.main(["replay", run.id]) == 0
     out = capsys.readouterr().out
     assert "Replayed 8 of 8 recorded calls" in out and "matches the run" in out
