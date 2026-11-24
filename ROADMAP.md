@@ -456,7 +456,8 @@ Each phase ends with a working, tested project and a changelog entry.
 - How much structure to enforce on the host: should `finish_run` reject sections that
   contain uncited factual sentences, or only warn? For now it warns, and `dry_run` lets
   the host see the warnings before the run closes.
-- Which public benchmarks to adapt first, given licensing and run time.
+- Which public benchmarks to adapt first, given licensing and run time. Candidate added
+  2026-11-24: MisciteBench (BibAgent, arXiv 2601.16993), licence unchecked.
 - Whether to keep the YouTube transcript source at all once vision annotation is gone.
 - Whether Notion export stays in-tree or moves to a separate plugin package.
 - When to move to MCP 2026-07-28. FastMCP 4 (with `mcp` SDK 2) serves it and falls back

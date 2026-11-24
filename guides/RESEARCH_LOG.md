@@ -2,6 +2,40 @@
 
 Findings from the scheduled research passes that steer resnyn's roadmap. Newest first.
 
+## 2026-11-24
+
+Three searches (deep-research benchmarks, citation verification, MCP specification)
+found two papers not yet logged; a fetch subagent read the abstracts only. No
+deep-research benchmark newer than those already logged turned up, and the MCP blog still
+lists 2026-07-28 as the latest release (the draft changelog was logged on 2026-11-23).
+Every roadmap item through phase 6 was already ticked and neither find justifies a new
+one, so this pass built nothing.
+
+### Auditing AI peer reviewers: a benchmark on real scientific papers (Skepthical)
+<https://arxiv.org/abs/2611.17052> (Zubeldia, Bolliet, Villaescusa-Navarro et al.,
+12 Nov 2026, NeurIPS 2026; abstract only)
+
+- Finding: 357 injected errors (general, maths, numerics, citations) across 30 arXiv
+  preprints and 12 reviewers. Skepthical checks citation-backed claims by retrieving the
+  cited paper; it led clearly on astrophysics but tied the best plain LLM on ML papers,
+  which the authors put down to models already knowing the ML literature.
+- Implication: retrieval-enforced citation checking (what `add_claim` enforces) pays off
+  most where the host's prior knowledge is thin, so resnyn's eval task sets should include
+  out-of-distribution fields, not only ML questions. Not verified: per-type detection rates.
+- Roadmap: no change (a note for task-set curation, not a feature).
+
+### BibAgent: An Agentic Framework for Traceable Miscitation Detection in Scientific Literature
+<https://arxiv.org/abs/2601.16993> (Li, Lin, Xing et al., Jan 2026; abstract only)
+
+- Finding: verifies citations by retrieving the cited text; for paywalled references it
+  infers validity from how later papers cite the same work ("Evidence Committee").
+  Releases MisciteBench (6,350 miscitations, 254 fields) and a 5-category miscitation
+  taxonomy; the abstract gives no numbers.
+- Implication: resnyn cannot quote a paywalled source, and inferring support from other
+  papers' citations is judgement that belongs to the host. MisciteBench could become an
+  eval task set if its licence allows. Not verified: the taxonomy's categories, licence.
+- Roadmap: no change; named as a candidate in ROADMAP.md's benchmark open question.
+
 ## 2026-11-23 (third pass)
 
 Three searches (deep-research benchmarks, citation verification with memory reuse, MCP
