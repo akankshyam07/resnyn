@@ -425,8 +425,11 @@ Each phase ends with a working, tested project and a changelog entry.
   whose sources the current run already stores are marked `in_run`: MemUse (arXiv
   2611.01718) found most memory delivered to agents restated what they could still see
   or went unused, so resnyn says which hits add nothing new rather than hiding them.
-  Not done: a persisted index (each call rescans finished runs), and passages of past
-  documents that no claim cited.
+  Second slice: `search_past_sources(query, run_id?)` ranks the passages of every
+  document a finished run stored, cited or not, and returns the best passage per URL
+  (marked `in_run` the same way). An earlier run often reads more than it cites; that
+  reading was lost to later runs until now. Not done: a persisted index (each call
+  rescans finished runs and their document text).
 - Pluggable vector store; ChromaDB becomes an extra.
 
 ## 6. What stays the same

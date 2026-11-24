@@ -238,6 +238,18 @@ class PastClaim(TypedDict):
     in_run: bool
 
 
+class PastPassage(TypedDict):
+    """The best passage of a source a finished run stored; title and text are untrusted."""
+    run_id: str
+    question: str
+    url: str
+    title: str
+    passage_id: str
+    text: str
+    score: float
+    in_run: bool
+
+
 class FinishResult(TypedDict):
     """Paths of the rendered report, final stats and warnings to show the user.
 

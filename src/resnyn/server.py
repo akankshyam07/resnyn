@@ -28,6 +28,7 @@ from resnyn.runs.results import (
     OutlineSection,
     PassageHit,
     PastClaim,
+    PastPassage,
     RunState,
     RunSummary,
     SectionClaim,
@@ -698,6 +699,42 @@ def search_past_runs(query: str, run_id: str = "", limit: int = 8) -> list[PastC
     if not run_id:
         return action(None)
     return _traced(run_id, "search_past_runs", {"query": query, "limit": limit}, action)
+
+
+@mcp.tool()
+def search_past_sources(
+    query: str, run_id: str = "", limit: int = 8
+) -> list[PastPassage]:
+    """
+    Search the stored text of every source finished runs read, cited or not.
+
+    Complements search_past_runs, which sees only verified claims: this finds sources an
+    earlier run stored but never quoted. One hit per URL, its best passage (BM25). To use
+    one, fetch its URL into this run (served from the fetch cache when fresh), then
+    find_passages and add_claim there as usual.
+
+    Args:
+        query:  What you're looking for; use the words the source would use.
+        run_id: The current run, if any: excluded from the search, the call is traced, and
+                hits whose URL this run already stores are marked "in_run".
+        limit:  Max sources (1-50).
+
+    Returns:
+        [{"run_id", "question", "url", "title", "passage_id", "text", "score",
+          "in_run": bool}]
+    """
+    def action(run: Run | None) -> list[dict[str, Any]]:
+        stored = {d["url"] for d in run.ledger["documents"]} if run else set()
+        return [
+            {**hit, "title": sanitize_title(hit["title"]),
+             "text": wrap_untrusted(hit["text"], hit["url"]),
+             "in_run": hit["url"] in stored}
+            for hit in store.search_past_passages(query, run_id, limit)
+        ]
+
+    if not run_id:
+        return action(None)
+    return _traced(run_id, "search_past_sources", {"query": query, "limit": limit}, action)
 
 
 @mcp.tool()

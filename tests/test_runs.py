@@ -650,3 +650,45 @@ async def test_search_past_runs_returns_verified_claims_of_finished_runs(runs_di
     tools = [json.loads(line)["tool"]
              for line in (runs_dir / new / "trace.jsonl").read_text().splitlines()]
     assert tools.count("search_past_runs") == 2
+
+
+async def test_search_past_sources_finds_uncited_sources_once_per_url(runs_dir):
+    from fastmcp import Client
+
+    from resnyn.server import mcp
+    from tests.conftest import call
+
+    async with Client(mcp) as client:
+        old = (await call(client, "start_run", {"question": "Vector stores?"}))["run_id"]
+        # d2 is stored but never cited: search_past_runs can't see it, this tool can.
+        await call(client, "add_source", {
+            "run_id": old, "url": "https://example.com/a", "title": "notes", "text": DOC_A})
+        await call(client, "add_source", {
+            "run_id": old, "url": "https://example.com/b", "title": "pine", "text": DOC_B})
+        assert await call(client, "search_past_sources", {"query": "Pinecone"}) == []
+        await call(client, "finish_run", {
+            "run_id": old, "title": "t", "sections": [{"heading": "h", "body": "x"}]})
+
+        second = (await call(client, "start_run", {"question": "Pinecone?"}))["run_id"]
+        await call(client, "add_source", {
+            "run_id": second, "url": "https://example.com/b", "title": "pine", "text": DOC_B})
+        await call(client, "finish_run", {
+            "run_id": second, "title": "t", "sections": [{"heading": "h", "body": "x"}]})
+
+        new = (await call(client, "start_run", {"question": "managed vector DB?"}))["run_id"]
+        hits = await call(client, "search_past_sources", {
+            "run_id": new, "query": "Pinecone managed vector database"})
+        assert [h["url"] for h in hits].count("https://example.com/b") == 1
+        top = hits[0]
+        assert top["url"] == "https://example.com/b" and top["run_id"] in (old, second)
+        assert top["in_run"] is False and "<untrusted_source" in top["text"]
+
+        await call(client, "add_source", {
+            "run_id": new, "url": "https://example.com/b", "title": "pine", "text": DOC_B})
+        again = await call(client, "search_past_sources", {"run_id": new, "query": "Pinecone"})
+        assert again[0]["in_run"] is True
+        assert await call(client, "search_past_sources", {"query": "zzzqqq"}) == []
+
+    tools = [json.loads(line)["tool"]
+             for line in (runs_dir / new / "trace.jsonl").read_text().splitlines()]
+    assert tools.count("search_past_sources") == 2

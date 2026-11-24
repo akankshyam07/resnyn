@@ -16,6 +16,8 @@ PROTOCOL = """\
    - `search_past_runs(query, run_id)` first: claims earlier runs verified, with their
      quotes and URLs. To reuse one, `fetch` its URL into this run and `add_claim` with
      the same quote; skip hits marked in_run, whose sources you already hold.
+     `search_past_sources(query, run_id)` finds sources past runs read but never cited;
+     fetch the URL into this run before quoting it.
    - `search_papers(query, source="openalex"|"arxiv"|"crossref"|"semantic_scholar")`
      for scholarly work.
    - `add_files(run_id, path)` stores a local file or folder the user points you at.

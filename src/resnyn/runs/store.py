@@ -20,6 +20,7 @@ import os
 import re
 import threading
 import time
+from collections.abc import Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -573,19 +574,8 @@ def search_past_claims(query: str, exclude: str = "", limit: int = 8) -> list[di
     so the host can fetch the source into its own run (a cache hit) and re-add the claim,
     whose quotes are then checked again against that run's stored text.
     """
-    # ponytail: rescans every finished run per call (O(all claims)); fine for hundreds of
-    # runs, keep a BM25 index file under runs_dir if that stops being true.
     candidates: list[dict[str, Any]] = []
-    for path in sorted(runs_dir().iterdir(), reverse=True):
-        if path.name == exclude:
-            continue
-        try:
-            manifest = json.loads((path / "manifest.json").read_text("utf-8"))
-            if manifest.get("status") != "finished":
-                continue
-            ledger = json.loads((path / "ledger.json").read_text("utf-8"))
-        except (OSError, ValueError):
-            continue  # not a run directory, or a damaged one; skip rather than fail the search
+    for path, manifest, ledger in _finished_runs(exclude):
         docs = {d["id"]: d for d in ledger.get("documents", [])}
         for c in ledger.get("claims", []):
             if c.get("verdict") not in ("supported", "partial"):
@@ -607,6 +597,73 @@ def search_past_claims(query: str, exclude: str = "", limit: int = 8) -> list[di
               for c in candidates]
     ranked = textutil.bm25_rank(query, bodies)[: max(1, min(limit, 50))]
     return [{**candidates[i], "score": round(score, 3)} for i, score in ranked]
+
+
+def search_past_passages(query: str, exclude: str = "", limit: int = 8) -> list[dict[str, Any]]:
+    """Rank the passages of every document finished runs stored against `query` with BM25.
+
+    Reaches what search_past_claims can't: sources a past run read but never cited. One
+    hit per URL (its best passage, from the newest run holding it), so a source stored by
+    several runs isn't returned several times. The host fetches the URL into its own run
+    before citing it; nothing is copied between runs.
+    """
+    candidates: list[dict[str, Any]] = []
+    bodies: list[str] = []
+    for path, manifest, ledger in _finished_runs(exclude):
+        docs = {d["id"]: d for d in ledger.get("documents", [])}
+        texts: dict[str, str] = {}
+        for p in ledger.get("passages", []):
+            doc = docs.get(p["doc_id"])
+            if doc is None:
+                continue
+            if p["doc_id"] not in texts:
+                try:
+                    texts[p["doc_id"]] = (
+                        path / "documents" / f"{p['doc_id']}.txt").read_text("utf-8")
+                except OSError:
+                    texts[p["doc_id"]] = ""
+            body = texts[p["doc_id"]][p["start"]:p["end"]]
+            if not body:
+                continue
+            candidates.append({
+                "run_id": path.name,
+                "question": manifest.get("question", ""),
+                "url": doc.get("url", ""),
+                "title": doc.get("title", ""),
+                "passage_id": p["id"],
+                "text": body,
+            })
+            bodies.append(body)
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for i, score in textutil.bm25_rank(query, bodies):
+        hit = candidates[i]
+        if hit["url"] in seen:
+            continue
+        seen.add(hit["url"])
+        out.append({**hit, "score": round(score, 3)})
+        if len(out) >= max(1, min(limit, 50)):
+            break
+    return out
+
+
+def _finished_runs(
+    exclude: str = "",
+) -> Iterator[tuple[Path, dict[str, Any], dict[str, Any]]]:
+    """Yield (path, manifest, ledger) for each finished run, newest first, except `exclude`."""
+    # ponytail: rescans every finished run per call (O(all claims / passages)); fine for
+    # hundreds of runs, keep a BM25 index file under runs_dir if that stops being true.
+    for path in sorted(runs_dir().iterdir(), reverse=True):
+        if path.name == exclude:
+            continue
+        try:
+            manifest = json.loads((path / "manifest.json").read_text("utf-8"))
+            if manifest.get("status") != "finished":
+                continue
+            ledger = json.loads((path / "ledger.json").read_text("utf-8"))
+        except (OSError, ValueError):
+            continue  # not a run directory, or a damaged one; skip rather than fail the search
+        yield path, manifest, ledger
 
 
 def _domain(url: str) -> str:
