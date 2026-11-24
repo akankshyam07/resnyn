@@ -14,15 +14,16 @@ the agent's own plan, and resnyn adds nothing to your bill.
 - Website: <https://akankshyam07.github.io/resnyn/>
 - Plan: [ROADMAP.md](ROADMAP.md)
 
-> **Status: phases 2 and 3 are in.** Research runs, the evidence ledger, quote checking,
-> free scholarly search (OpenAlex, arXiv, Crossref, Semantic Scholar), keyless fetch,
-> local files, five playbooks, a Claude Code skill, a Codex `AGENTS.md` snippet and the
-> `resnyn` CLI (inspect, render, replay, doctor) work today. Evaluation is still to come;
-> see [ROADMAP.md](ROADMAP.md). Don't add model-provider keys back.
+> **Status: phases 2 and 3 are in, plus evaluation.** Research runs, the evidence ledger,
+> quote checking, free scholarly search (OpenAlex, arXiv, Crossref, Semantic Scholar),
+> keyless fetch that explains blocked pages, local files, reuse of past runs, five
+> playbooks, a Claude Code skill, a Codex `AGENTS.md` snippet and the `resnyn` CLI
+> (inspect, render to md/html/pdf/docx, replay, eval, bench, doctor) work today.
+> Don't add model-provider keys back.
 
 ---
 
-## How it will work
+## How it works
 
 ```
  Claude Code / Codex  ── plans, reads, judges, writes (its own model)
