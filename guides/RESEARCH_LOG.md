@@ -2,6 +2,44 @@
 
 Findings from the scheduled research passes that steer resnyn's roadmap. Newest first.
 
+## 2026-11-25
+
+Four searches (deep-research benchmarks and citation verification, benchmark successors,
+MCP specification, context management) found two October 2026 context-compaction papers
+not yet logged; a fetch subagent read the abstracts only. No November 2026 arXiv paper on
+these topics surfaced. BrowseComp-Plus now has an ACL 2026 version (2026.acl-long.1023),
+same benchmark as logged before; no Mind2Web 2 or DeepScholar-Bench successor turned up.
+2026-07-28 is still the latest MCP release. Every roadmap item is still ticked and neither
+find justifies a new one, so this pass built nothing.
+
+### Evaluating Context Compaction on the Questions That Come Later
+<https://arxiv.org/abs/2610.27301> (Yao, Zhou, Yang et al., 19 Oct 2026; abstract only)
+
+- Finding: compaction tuned to the current question helps that question (+11.4 points on
+  MultiRC at 25% of tokens) but on later questions no question-aware sentence selection
+  beats random deletion at the same budget; the method ranking shifts across corpora.
+- Implication: evidence an agent drops from its context should stay recoverable outside
+  it. resnyn already stores every document in full and serves it again by id through
+  `find_passages` and `get_section_evidence`, so a host that compacts loses only its
+  working copy, not the evidence. Not verified: whether the recorded trajectories are
+  released (the page lists result CSVs only).
+- Roadmap: no change.
+
+### Benchmarks Are Surprisingly Compaction-Friendly
+<https://arxiv.org/abs/2610.31778> (Salle, Bhatnagar, Bethge et al., 22 Oct 2026, v2 20 Nov;
+abstract only)
+
+- Finding: in OpenCode on PaperBench, ProgramBench and PostTrainBench, the compaction
+  threshold barely matters for 1M-context models and no strategy beats self-summarisation,
+  but summaries silently drop task constraints: about a third of anticheating rules on
+  ProgramBench, and working instructions about six times more often than build specs on
+  real SWE-chat sessions.
+- Implication: constraints that live only in the conversation are what compaction loses.
+  resnyn already keeps the user's constraints in the run manifest (`start_run(constraints=)`)
+  and returns them in `get_run`, and the playbooks tell the host to call `get_run` when
+  resuming, so the constraints survive. Checked in `server.py` this pass.
+- Roadmap: no change.
+
 ## 2026-11-24 (second pass)
 
 Three searches (deep-research benchmarks and citation verification, long-form factuality,
