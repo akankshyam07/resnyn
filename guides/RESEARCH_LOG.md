@@ -2,6 +2,32 @@
 
 Findings from the scheduled research passes that steer resnyn's roadmap. Newest first.
 
+## 2026-11-25 (second pass)
+
+Three searches (deep-research benchmarks and citation verification, long-form report
+evaluation, MCP specification) found one paper from the last six months not yet logged; a
+fetch subagent read its abstract only. No November 2026 arXiv paper on these topics
+surfaced, and 2026-07-28 is still the latest MCP release (a 2027-03-30 target appears in a
+truncated roadmap image; not verified). ResearchRubrics (2511.07685), ReportBench
+(2508.15804) and DeepResearch Bench II (2601.08536) also came up but fall outside the
+six-month window. Every roadmap item is still ticked and the find justifies no new one, so
+this pass built nothing.
+
+### Benchmarking LLM-as-a-Judge for Long-Form Output Evaluation
+<https://arxiv.org/abs/2606.01629> (Chen, Dong, Li et al., 1 Jun 2026, v4 28 Aug; EMNLP 2026
+main; abstract only)
+
+- Finding: LongJudgeBench meta-evaluates LLM judges on long-form outputs across scenarios
+  and judging protocols and reports a substantial reliability gap: judges are unstable
+  across scenarios, and rubrics or references help but are not always enough. The abstract
+  gives no numbers; code at github.com/cjj826/LongJudgeBench (not visited).
+- Implication: a host's judgement of a whole report is the least reliable signal, so
+  resnyn's eval should keep leaning on what it re-derives itself. `resnyn eval` already
+  keeps `checked` metrics (quote matches, source recall) apart from `self_reported` host
+  verdicts, which is the split this paper argues for. Not verified: whether human scores
+  are released.
+- Roadmap: no change.
+
 ## 2026-11-25
 
 Four searches (deep-research benchmarks and citation verification, benchmark successors,
