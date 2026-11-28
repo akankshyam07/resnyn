@@ -191,6 +191,7 @@ def test_eval_scores_a_run_from_its_ledger_and_task(finished_run, tmp_path, caps
     assert (checked["gold_sources_stored"], checked["gold_sources_cited"]) == (0.5, 0.5)
     assert checked["answer_found"] is True and checked["tool_calls"] == 1
     assert (verdicts["supported"], verdicts["partial"], verdicts["unjudged"]) == (0.5, 0.5, 0.0)
+    assert verdicts["any_unsupported"] is False
     assert result["by_playbook"]["compare"]["checked"]["answer_found"] == 1.0
     assert sorted(p.name for p in finished_run.path.iterdir()) == before
 
@@ -494,3 +495,10 @@ def test_gold_doi_matches_the_landing_page_a_fetch_found_it_on():
     assert metrics._source_key("https://doi.org/10.1038/s41586-024-07000-1") in keys
     assert metrics._source_key("http://example.com/a/") in keys
     assert len(keys) == 3
+
+
+def test_any_unsupported_averages_to_the_share_of_runs_with_a_refuted_claim():
+    """Its mean over runs is report-level, not claim-level; runs without claims are left out."""
+    scores = [{"checked": {}, "self_reported": {"any_unsupported": v}}
+              for v in (True, False, False, None)]
+    assert metrics.mean_scores(scores)["self_reported"]["any_unsupported"] == 0.333

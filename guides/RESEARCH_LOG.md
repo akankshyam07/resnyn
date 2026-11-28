@@ -2,6 +2,50 @@
 
 Findings from the scheduled research passes that steer resnyn's roadmap. Newest first.
 
+## 2026-11-28
+
+Three searches (deep-research citation benchmarks, long-form factuality and attribution,
+MCP specification) found three papers from October and November 2026 not yet logged; a
+fetch subagent read the abstracts only. 2026-07-28 is still the latest MCP release. One
+find justified a small eval addition, built this pass.
+
+### LLM-Generated Investment Research Memos Need Validation
+<https://arxiv.org/abs/2611.04375> (Gong, Luo, Yu et al., 3 Nov 2026; NeurIPS 2026 TAE
+workshop; abstract only)
+
+- Finding: 1,440 memos from four LLM agents, split into 77,272 claims checked against
+  filings: only 1.17-1.77% of claims were refuted, yet 36.94-41.11% of memos held at least
+  one refuted claim. Errors cluster as time, unit, context and concept mistakes.
+- Implication: a claim-level rate understates how often a reader gets a flawed report.
+  `resnyn eval` now adds `any_unsupported` per run (self-reported group); its mean is the
+  share of runs with at least one claim the host judged unsupported. No data release
+  listed.
+- Roadmap: extends the Phase 5 metrics item (ticked already); noted there.
+
+### From Twisted Facts to Rogue Agents: Can LLMs Reliably Detect Multi-Dimensional Hallucinations?
+<https://arxiv.org/abs/2611.08231> (Qiu, Liu, Zhao et al., 5 Nov 2026; abstract only)
+
+- Finding: HaluCheck, 42k+ bilingual instances covering factual hallucination in text and
+  faithfulness hallucination in agent trajectories; fourteen LLMs detect at sample level
+  but fail at localisation, correction and agent-trajectory hallucination.
+- Implication: one more result that host judgement of its own trace is weak, supporting
+  resnyn's split between `checked` and `self_reported` metrics and its exact-quote gate at
+  `add_claim`. Not verified: whether the data is released or licensed for reuse.
+- Roadmap: no change.
+
+### Do Factuality Methods Make LLMs More Factual? Reproducibility and Fair Comparison
+<https://arxiv.org/abs/2610.18415> (Amatya, Setty, Venktesh et al., 13 Oct 2026; abstract
+only)
+
+- Finding: independent reproduction of PPO, GRPO, Dr. GRPO, DPO and KTO factuality
+  alignment; none reproduced in full and none beat the base model significantly on a
+  common benchmark; rewards tended to optimise format and length, and LLM-judge-based
+  evaluation proved fragile.
+- Implication: metrics that a judge model computes can be gamed by length and format;
+  resnyn's deterministic metrics (quote validity, uncited sentences) carry no such reward
+  to game. Code release mentioned, URL not on the abstract page.
+- Roadmap: no change.
+
 ## 2026-11-25 (second pass)
 
 Three searches (deep-research benchmarks and citation verification, long-form report

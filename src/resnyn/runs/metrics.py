@@ -137,6 +137,10 @@ def score(run: Run, task: dict[str, Any] | None = None) -> dict[str, Any]:
             **{v: _share(stats[f"claims_{v}"], len(claims)) for v in VERDICTS},
             "unjudged": _share(stats["claims_unjudged"], len(claims)),
             "support_rate": stats["support_rate"],
+            # Averaged over runs this is the share of reports with at least one refuted
+            # claim, which a low claim-level rate hides (arXiv 2611.04375: 1-2% of claims,
+            # 37-41% of memos).
+            "any_unsupported": stats["claims_unsupported"] > 0 if claims else None,
         },
     }
 

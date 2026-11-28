@@ -226,7 +226,8 @@ def _eval(run_ids: list[str], tasks_file: str, limit: int, as_json: bool,
     notes = {
         "checked": ("Checked by resnyn", "Re-derived from the stored files; no model involved."),
         "self_reported": ("Self-reported by the host", "The host's verdicts on its own "
-                          "evidence, as shares of all claims. A self-assessment, not a score."),
+                          "evidence, as shares of all claims; any_unsupported is the share of "
+                          "runs with at least one. A self-assessment, not a score."),
     }
 
     def tables(columns: dict[str, Any], title: str, scope: str) -> None:

@@ -35,7 +35,8 @@
       "partial": 0.25,
       "unsupported": 0.0,
       "unjudged": 0.25,
-      "support_rate": 0.667
+      "support_rate": 0.667,
+      "any_unsupported": false
     }
   }
 }

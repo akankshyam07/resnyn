@@ -384,6 +384,10 @@ Each phase ends with a working, tested project and a changelog entry.
   landing URL is the same once resnyn drops the query string (PLOS serves every article
   at `/article?id=<doi>`). Text the host stores with `add_source` carries no DOI. Not yet
   done: a task cannot list alternative gold passages.
+  `self_reported` also carries `any_unsupported` per run, so its mean is the share of
+  reports with at least one claim the host judged unsupported: arXiv 2611.04375 finds
+  1-2% of claims refuted but 37-41% of LLM-written memos holding at least one, a gap a
+  claim-level rate hides.
 - [x] Compare playbooks side by side; a Markdown summary for PRs. `resnyn eval` prints
   Markdown tables of per-playbook means and a per-run table; `--json` for the data.
 - [x] Compare hosts side by side. `resnyn eval --by host` prints one column of means per
