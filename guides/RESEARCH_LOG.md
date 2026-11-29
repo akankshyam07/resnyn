@@ -2,6 +2,49 @@
 
 Findings from the scheduled research passes that steer resnyn's roadmap. Newest first.
 
+## 2026-11-29
+
+Five searches (deep-research citation benchmarks, long-form factuality, MCP specification,
+context management, benchmark successors) found no November 2026 arXiv paper on these
+topics and three June 2026 context-management papers not yet logged; a fetch subagent read
+the abstracts only. 2026-07-28 is still the latest MCP release (the 2027-03-30 target is
+still unconfirmed). No successor to BrowseComp-Plus, Mind2Web 2 or DeepScholar-Bench
+surfaced. Every roadmap item is still ticked and none of the finds justifies a new one,
+so this pass built nothing.
+
+### LLM Agents Are Latent Context Managers: Eliciting Self-Managed Context via State Proprioception
+<https://arxiv.org/abs/2606.30005> (Xu, Li, Zhang, 29 Jun 2026, v5 31 Jul; abstract only)
+
+- Finding: frontier models cannot infer their own context state from the prompt; VISTA, a
+  training-free layer of typed addressable blocks, a budget dashboard and full-fidelity
+  archives, lifts Gemini-3-Flash from 22.7% to 50.7% on LOCA-Bench and reaches 58.0% on
+  BrowseComp-Plus; ablations credit the dashboard beyond the archive.
+- Implication: an explicit state summary helps an agent decide what to keep. resnyn's
+  `get_run` is already that summary for the evidence (counts in `stats`, documents and
+  claims by id), and stored text is the recoverable archive. No code release listed.
+- Roadmap: no change.
+
+### Less Context, Better Agents: Efficient Context Engineering for Long-Horizon Tool-Using LLM Agents
+<https://arxiv.org/abs/2606.10209> (Lodha, Pahlavikhah Varnosfaderani, Chakraborty et al.,
+8 Jun 2026; abstract only)
+
+- Finding: on 50 MCP-driven expense tasks with GPT-5, keeping only the last 5 tool
+  call/response pairs beat full history (79.0% vs 71.0% complete, 64% fewer tokens), and
+  pruning plus summarisation reached 91.6%.
+- Implication: hosts may drop old tool results, so a resnyn result must not be the only
+  place a fact lives. It already is not: results carry ids and previews, and the ledger
+  holds the rest. One enterprise domain; no data release listed.
+- Roadmap: no change.
+
+### SWE-MeM: Learning Adaptive Memory Management for Long-Horizon Coding Agents
+<https://arxiv.org/abs/2606.28434> (Gao, Zeng, Yu et al., 26 Jun 2026; abstract only)
+
+- Finding: a memory tool trained with memory-aware GRPO to choose when and what to
+  compress reaches 43.4% (4B) and 60.2% (30B) on SWE-Bench Verified; the abstract gives no
+  baseline numbers.
+- Implication: none for a harness that trains nothing; logged so later passes skip it.
+- Roadmap: no change.
+
 ## 2026-11-28
 
 Three searches (deep-research citation benchmarks, long-form factuality and attribution,
