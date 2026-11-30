@@ -192,8 +192,20 @@ def test_eval_scores_a_run_from_its_ledger_and_task(finished_run, tmp_path, caps
     assert checked["answer_found"] is True and checked["tool_calls"] == 1
     assert (verdicts["supported"], verdicts["partial"], verdicts["unjudged"]) == (0.5, 0.5, 0.0)
     assert verdicts["any_unsupported"] is False
+    assert checked["missing_profile_sections"] is None
     assert result["by_playbook"]["compare"]["checked"]["answer_found"] == 1.0
     assert sorted(p.name for p in finished_run.path.iterdir()) == before
+
+
+def test_eval_counts_headings_the_profile_expects_but_the_report_lacks(capsys):
+    store._open_runs.clear()
+    run = store.Run.create("pgvector or Pinecone?", "compare", profile="comparison")
+    report.render(run, "Pgvector vs Pinecone", [
+        {"heading": "Options", "body": "Two."},
+        {"heading": "Recommendation: pgvector", "body": "Use it."}], "Use pgvector.")
+    assert cli.main(["eval", run.id, "--json"]) == 0
+    (score,) = json.loads(capsys.readouterr().out)["runs"]
+    assert score["checked"]["missing_profile_sections"] == 2
 
 
 def test_eval_prints_markdown_and_notices_a_changed_source(finished_run, capsys):

@@ -110,6 +110,10 @@ def score(run: Run, task: dict[str, Any] | None = None) -> dict[str, Any]:
             "uncited_sentence_rate": _share(uncited, len(statements or [])),
             "single_source_sections": None if rendered is None else sum(
                 1 for s in rendered["sections"] if len(s["sources"]) == 1),
+            # Structure is the one FINDER checklist dimension (arXiv 2512.01948) that needs
+            # no model; None when the run asked for no profile.
+            "missing_profile_sections": len(rendered["profile"]["missing_sections"])
+            if rendered and rendered["profile"] else None,
             "documents": stats["documents"],
             "independent_documents": stats["independent_documents"],
             "domains": stats["domains"],

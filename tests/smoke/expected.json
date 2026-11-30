@@ -15,6 +15,7 @@
       "uncited_sentences": 1,
       "uncited_sentence_rate": 0.2,
       "single_source_sections": 1,
+      "missing_profile_sections": null,
       "documents": 3,
       "independent_documents": 2,
       "domains": 3,

@@ -2,6 +2,52 @@
 
 Findings from the scheduled research passes that steer resnyn's roadmap. Newest first.
 
+## 2026-11-30 (third pass)
+
+Five searches (deep-research citation benchmarks, MCP specification changes, long-form
+factuality, context management for long agent runs, successors to BrowseComp-Plus) and
+three abstracts read through the arXiv API. Citation, factuality and benchmark hits were
+already logged (2605.06635, 2603.05912, 2512.17776, 2608.05179, 2608.26118) or older than
+six months; BrowseComp-Plus still has no successor, and no MCP revision after 2026-07-28
+appeared. Three context-management papers are new.
+
+### Not Worth Another Token: Marginal Value Estimation for Efficient Deep Research Agents
+<https://arxiv.org/abs/2608.08389> (2026-08-09; abstract read)
+
+- Finding: compares evidence pruning at pre-retrieval, post-retrieval and pre-synthesis
+  stages; where pruning happens matters more than the scoring rule, early pruning saves
+  most, and lightweight heuristics cut tokens by up to 73% with little quality loss.
+- Implication: resnyn already prunes at the latest stage it can without a model
+  (`get_section_evidence` returns one section's claims, not the run). The cheaper win is
+  earlier: `find_passages` returns ranked passages rather than whole documents, and
+  `search_past_sources` marks hits the run already holds (`in_run`). Nothing new to build without a value model.
+- Roadmap: no change.
+
+### Self-GC: Self-Governing Context for Long-Horizon LLM Agents
+<https://arxiv.org/abs/2607.00692> (2026-07-01; abstract read)
+
+- Finding: treats tool spans and state as indexed objects that a planner folds, masks or
+  prunes while the harness keeps recoverable sidecars; 43.95% of prefix tokens pruned
+  with 84.85% of continuations unaffected, against 54.55-69.70% for heuristic baselines.
+  It notes that summaries "often hide exact evidence, locators" (abstract).
+- Implication: supports resnyn's design of returning handles (`d3:p7`, `c12`) and short
+  previews, with the full text recoverable on disk: a host can drop a tool result and
+  re-read it by id after compaction. `get_run` is that recovery path.
+- Roadmap: no change.
+
+### SciLENS: RL-Driven Autonomous Agents for Scientific Localized Evidence Navigation and Synthesis
+<https://arxiv.org/abs/2609.03338> (2026-09-03; abstract read; context-pruning numbers
+seen only in a search snippet, unverified)
+
+- Finding: a fully local literature-synthesis agent over about 12 million records, with
+  rewards for strict evidence grounding; motivated by reproducibility and offline use.
+  A search snippet reports that keeping the five latest tool observations beat keeping
+  twenty.
+- Implication: same reproducibility case as resnyn's fetch cache and `replay`. Keeping
+  recent observations short is the host's choice; resnyn's part is that older ones stay
+  addressable by id.
+- Roadmap: no change.
+
 ## 2026-11-30 (second pass)
 
 Five searches (deep-research citation benchmarks, long-form factuality, MCP specification

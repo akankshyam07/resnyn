@@ -338,8 +338,10 @@ Each phase ends with a working, tested project and a changelog entry.
   can be checked without a model. The five v0.1 templates survive as legacy profiles with
   their headings only; `src/resnyn/templates/`, whose per-section prompts fed the deleted
   server-side writer and which nothing imported, is removed. A profile is opt-in and only
-  warns: extra sections are allowed and nothing is rejected. Not done: a default profile
-  per playbook, and a profile-conformance column in `resnyn eval`.
+  warns: extra sections are allowed and nothing is rejected. `resnyn eval` counts the
+  expected headings a run's report lacks (`checked.missing_profile_sections`, null when
+  the run asked for no profile), so structure conformance sits beside the other
+  deterministic metrics. Not done: a default profile per playbook.
 
 ### Phase 5: Evaluation
 - [x] Task-set format (JSONL, one task per line: `question`, optional `id`,
