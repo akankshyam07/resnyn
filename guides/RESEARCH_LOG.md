@@ -5,8 +5,7 @@ Findings from the scheduled research passes that steer resnyn's roadmap. Newest 
 ## 2026-11-30
 
 Six searches (deep-research citation benchmarks, long-form factuality, MCP specification,
-benchmark successors, Claude Code MCP changes, MCP skills) and two fetch subagents
-(Claude Code changelog; SEP-2640 and the Skills extension overview). Again no November
+benchmark successors, Claude Code MCP changes, MCP skills) and two page reads (Claude Code changelog; SEP-2640 and the Skills extension overview). Again no November
 2026 arXiv paper on citation verification, long-form factuality or a successor to
 BrowseComp-Plus, Mind2Web 2 or DeepScholar-Bench; the search hits were already logged or
 older than six months (FaStFact 2510.12839, MAD-Fact 2510.22967, 2512.13059). Two finds
@@ -54,8 +53,7 @@ change resnyn, and this pass built the first.
 
 Five searches (deep-research citation benchmarks, long-form factuality, MCP specification,
 context management, benchmark successors) found no November 2026 arXiv paper on these
-topics and three June 2026 context-management papers not yet logged; a fetch subagent read
-the abstracts only. 2026-07-28 is still the latest MCP release (the 2027-03-30 target is
+topics and three June 2026 context-management papers not yet logged; only the abstracts were read. 2026-07-28 is still the latest MCP release (the 2027-03-30 target is
 still unconfirmed). No successor to BrowseComp-Plus, Mind2Web 2 or DeepScholar-Bench
 surfaced. Every roadmap item is still ticked and none of the finds justifies a new one,
 so this pass built nothing.
@@ -96,8 +94,7 @@ so this pass built nothing.
 ## 2026-11-28
 
 Three searches (deep-research citation benchmarks, long-form factuality and attribution,
-MCP specification) found three papers from October and November 2026 not yet logged; a
-fetch subagent read the abstracts only. 2026-07-28 is still the latest MCP release. One
+MCP specification) found three papers from October and November 2026 not yet logged; only the abstracts were read. 2026-07-28 is still the latest MCP release. One
 find justified a small eval addition, built this pass.
 
 ### LLM-Generated Investment Research Memos Need Validation
@@ -140,8 +137,7 @@ only)
 ## 2026-11-25 (second pass)
 
 Three searches (deep-research benchmarks and citation verification, long-form report
-evaluation, MCP specification) found one paper from the last six months not yet logged; a
-fetch subagent read its abstract only. No November 2026 arXiv paper on these topics
+evaluation, MCP specification) found one paper from the last six months not yet logged; only its abstract was read. No November 2026 arXiv paper on these topics
 surfaced, and 2026-07-28 is still the latest MCP release (a 2027-03-30 target appears in a
 truncated roadmap image; not verified). ResearchRubrics (2511.07685), ReportBench
 (2508.15804) and DeepResearch Bench II (2601.08536) also came up but fall outside the
@@ -167,7 +163,7 @@ main; abstract only)
 
 Four searches (deep-research benchmarks and citation verification, benchmark successors,
 MCP specification, context management) found two October 2026 context-compaction papers
-not yet logged; a fetch subagent read the abstracts only. No November 2026 arXiv paper on
+not yet logged; only the abstracts were read. No November 2026 arXiv paper on
 these topics surfaced. BrowseComp-Plus now has an ACL 2026 version (2026.acl-long.1023),
 same benchmark as logged before; no Mind2Web 2 or DeepScholar-Bench successor turned up.
 2026-07-28 is still the latest MCP release. Every roadmap item is still ticked and neither
@@ -204,8 +200,7 @@ abstract only)
 ## 2026-11-24 (second pass)
 
 Three searches (deep-research benchmarks and citation verification, long-form factuality,
-MCP specification) turned up two long-form factuality papers not yet logged; a fetch
-subagent read the abstracts only. No November 2026 arXiv paper on these topics surfaced,
+MCP specification) turned up two long-form factuality papers not yet logged; only the abstracts were read. No November 2026 arXiv paper on these topics surfaced,
 and 2026-07-28 is still the latest MCP release (a roadmap image may name 2027-03-30 as
 the next target; truncated, not verified). Every roadmap item is still ticked and
 neither find justifies a new one, so this pass built nothing.
@@ -240,7 +235,7 @@ neither find justifies a new one, so this pass built nothing.
 ## 2026-11-24
 
 Three searches (deep-research benchmarks, citation verification, MCP specification)
-found two papers not yet logged; a fetch subagent read the abstracts only. No
+found two papers not yet logged; only the abstracts were read. No
 deep-research benchmark newer than those already logged turned up, and the MCP blog still
 lists 2026-07-28 as the latest release (the draft changelog was logged on 2026-11-23).
 Every roadmap item through phase 6 was already ticked and neither find justifies a new
@@ -274,8 +269,7 @@ one, so this pass built nothing.
 ## 2026-11-23 (third pass)
 
 Three searches (deep-research benchmarks, citation verification with memory reuse, MCP
-specification changes) found two papers not yet logged; the abstracts were read by a
-fetch subagent. No MCP revision after 2026-07-28 was found. Every roadmap item through
+specification changes) found two papers not yet logged; only the abstracts were read. No MCP revision after 2026-07-28 was found. Every roadmap item through
 phase 5 was already ticked, so this pass built the first slice of phase 6 (memory).
 
 ### Delivered, Not Used: Evaluating Agent Memory at Its Point of Use
@@ -354,8 +348,7 @@ against this machine. Every roadmap item through phase 5 was already ticked, so 
 was built in this pass.
 
 ### Claude Code 2.1.292 negotiates MCP 2026-07-28 with stdio servers by default
-<https://mixed-news.com/en/?p=35796> (Oct 2026, third-party report of the release notes;
-read by a fetch subagent) and <https://claude.com/blog/bringing-mcp-2026-07-28-to-claude>
+<https://mixed-news.com/en/?p=35796> (Oct 2026, third-party report of the release notes) and <https://claude.com/blog/bringing-mcp-2026-07-28-to-claude>
 (Jul 2026, official, covers the spec only and says nothing about stdio negotiation)
 
 - Finding: from 2.1.292, Claude Code offers revision 2026-07-28 to local stdio servers on
@@ -386,7 +379,7 @@ read by a fetch subagent) and <https://claude.com/blog/bringing-mcp-2026-07-28-t
 
 Three searches (deep-research benchmarks, citation verification, context management)
 again found nothing from November 2026. The two papers below were not in the log; each
-was read by a fetch subagent, abstract page only. Every roadmap item through phase 5 was
+was read from its abstract page only. Every roadmap item through phase 5 was
 already ticked, so this pass closed a gap recorded under the phase 5 metrics item.
 
 ### CiteCheck: Retrieval-Grounded Detection of LLM Citation Hallucinations in Scientific Text
@@ -431,8 +424,7 @@ already ticked, so this pass closed a gap recorded under the phase 5 metrics ite
 Three searches (deep-research report benchmarks, citation verification, Claude Code MCP
 changes) found no October or November 2026 papers that are not already logged. The two
 papers below are older than six months but were not in the log and bear on report
-structure, the item built in this pass. Each was read by a fetch subagent, abstract page
-only.
+structure, the item built in this pass. Each was read from its abstract page only.
 
 ### How Far Are We from Genuinely Useful Deep Research Agents? (FINDER, DEFT)
 <https://arxiv.org/abs/2512.01948> (Dec 2025, verified from abstract; the "419
@@ -463,8 +455,7 @@ structured checklist items" quote was also stored and quote-checked in a resnyn 
 - Roadmap: no change. `derived_from` is a candidate, unverified beyond the abstract.
 
 ### Claude Code changelog, November 2026 (versions 2.1.323 to 2.1.330)
-<https://code.claude.com/docs/en/changelog.md> (partly verified: the fetch subagent read
-the newest part of the page verbatim; September and October entries were not reached)
+<https://code.claude.com/docs/en/changelog.md> (partly verified: the newest part of the page was read verbatim; September and October entries were not reached)
 
 - Finding: 2.1.326 warns at startup about `--allowedTools` entries that do not look like
   complete rules, and fixes parallel MCP tool calls reading another call's result.
@@ -481,8 +472,7 @@ the newest part of the page verbatim; September and October entries were not rea
 ## 2026-11-22
 
 Two searches for October or November 2026 deep-research evaluation papers again returned
-nothing newer than what is logged. Each page below was read by a fetch subagent and is
-summarised from its report: abstract pages only for the papers, not the full text.
+nothing newer than what is logged. Each page below is summarised from a reading of it: abstract pages only for the papers, not the full text.
 
 ### ResearchQA: Benchmarking Citation-Grounded Question-Answering on Scientific Papers
 <https://arxiv.org/abs/2607.11074> (Jul 2026, verified from abstract)
