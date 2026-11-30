@@ -109,6 +109,10 @@ PROFILES: dict[str, dict[str, Any]] = {
     },
 }
 
+# playbook -> the profile start_run applies when the host names none ("none" opts out)
+DEFAULTS = {"iterative": "brief", "survey": "survey", "fact_check": "fact_check",
+            "literature_review": "literature_review", "compare": "comparison"}
+
 
 def names(legacy: bool) -> list[str]:
     """Profile names of the research set, or of the legacy set."""

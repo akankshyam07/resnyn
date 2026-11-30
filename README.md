@@ -73,7 +73,7 @@ Your agent drives a **run**; resnyn stores everything about it and checks the ev
 
 | Tool | What it does |
 |---|---|
-| `start_run` | creates a run for a question (+ the user's constraints) and returns a playbook; an optional report `profile` (`brief`, `literature_review`, `comparison`, `fact_check`, `survey`, or a legacy document shape: `prd`, `architecture`, `security`, `frontend_spec`, `feature_ticket`) adds the section headings the report should have |
+| `start_run` | creates a run for a question (+ the user's constraints) and returns a playbook with the section headings the report should have: the playbook's own report `profile` by default, or the one named (`brief`, `literature_review`, `comparison`, `fact_check`, `survey`, a legacy document shape: `prd`, `architecture`, `security`, `frontend_spec`, `feature_ticket`, or `none`) |
 | `set_outline` | sub-questions the report must answer; claims attach to them |
 | `search_papers` | OpenAlex, arXiv, Crossref or Semantic Scholar, no key; retries with backoff when throttled |
 | `search_web` | Tavily, only if `TAVILY_API_KEY` is set; otherwise the agent uses its own search |

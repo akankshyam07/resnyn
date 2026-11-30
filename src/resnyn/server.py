@@ -284,10 +284,12 @@ def start_run(
         playbook:    iterative | survey | fact_check | literature_review | compare.
         constraints: The user's hard requirements, e.g. ["published after 2024",
                      "peer-reviewed only", "EU market"]. Checked when judging claims.
-        profile:     Optional report shape: brief | literature_review | comparison |
+        profile:     Report shape: brief | literature_review | comparison |
                      fact_check | survey (legacy document shapes: prd | architecture |
-                     security | frontend_spec | feature_ticket). finish_run warns about
-                     profile sections the report lacks.
+                     security | frontend_spec | feature_ticket), or "none". Left empty,
+                     the playbook's own (iterative: brief, compare: comparison, the
+                     others: their namesake). finish_run warns about profile sections
+                     the report lacks.
 
     Returns:
         {"run_id", "run_dir", "playbook": full instructions to follow, "profile":
@@ -297,13 +299,14 @@ def start_run(
     if playbook not in PLAYBOOKS:
         raise ToolError(f"unknown playbook {playbook!r}; choose from {', '.join(PLAYBOOKS)}")
     started = time.monotonic()
+    chosen = "" if profile == "none" else profile or profiles.DEFAULTS[playbook]
     try:
-        text = _playbook(playbook, profile)
-        run = Run.create(question, playbook, constraints, host=_host(ctx), profile=profile)
+        text = _playbook(playbook, chosen)
+        run = Run.create(question, playbook, constraints, host=_host(ctx), profile=chosen)
     except (RunError, ValueError) as exc:
         raise ToolError(str(exc)) from exc
     result = {"run_id": run.id, "run_dir": str(run.path), "playbook": text,
-              "profile": profiles.describe(profile) if profile else None}
+              "profile": profiles.describe(chosen) if chosen else None}
     run.trace("start_run", {"question": question, "playbook": playbook,
                             "constraints": constraints, "profile": profile},
               {"run_id": run.id}, started)

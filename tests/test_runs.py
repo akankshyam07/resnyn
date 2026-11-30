@@ -428,7 +428,7 @@ async def test_full_run_through_mcp_client(runs_dir):
         assert {"iterative", "fact_check", "literature_review", "compare"} <= prompts
 
         started = await call(client, "start_run", {
-            "question": "Is pgvector fast?", "playbook": "iterative"})
+            "question": "Is pgvector fast?", "playbook": "iterative", "profile": "none"})
         run_id = started["run_id"]
         assert "check_sufficiency" in started["playbook"]
         # The client's own name is kept, so runs can be compared by host.
@@ -509,6 +509,7 @@ async def test_profile_through_mcp_client(runs_dir):
     from fastmcp import Client
     from fastmcp.exceptions import ToolError
 
+    from resnyn.runs import profiles
     from resnyn.runs import report as report_module
     from resnyn.runs.store import Run
     from resnyn.server import mcp
@@ -519,8 +520,18 @@ async def test_profile_through_mcp_client(runs_dir):
             await client.call_tool("start_run", {"question": "Q?", "profile": "nope"})
         assert not list(runs_dir.glob("*")), "a refused start_run must not leave a run behind"
 
-        plain = await call(client, "start_run", {"question": "No profile?"})
+        plain = await call(client, "start_run", {"question": "No profile?", "profile": "none"})
         assert plain["profile"] is None and "Report profile" not in plain["playbook"]
+        assert Run.open(plain["run_id"]).manifest["profile"] == ""
+
+        # each playbook falls back to its own profile; the trace keeps the argument as given
+        for playbook, default in profiles.DEFAULTS.items():
+            started = await call(client, "start_run", {"question": "Q?", "playbook": playbook})
+            assert started["profile"]["name"] == default
+            assert f"## Report profile: {default}" in started["playbook"]
+            assert Run.open(started["run_id"]).manifest["profile"] == default
+        trace = json.loads((runs_dir / started["run_id"] / "trace.jsonl").read_text())
+        assert trace["args"]["profile"] == ""
 
         started = await call(client, "start_run", {
             "question": "pgvector or Pinecone?", "playbook": "compare", "profile": "comparison"})

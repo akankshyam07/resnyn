@@ -343,7 +343,11 @@ Each phase ends with a working, tested project and a changelog entry.
   warns: extra sections are allowed and nothing is rejected. `resnyn eval` counts the
   expected headings a run's report lacks (`checked.missing_profile_sections`, null when
   the run asked for no profile), so structure conformance sits beside the other
-  deterministic metrics. Not done: a default profile per playbook.
+  deterministic metrics. Each playbook now carries a default profile (`iterative`:
+  `brief`, `compare`: `comparison`, the others their namesake), applied when the host
+  names none, so structure is checked on every run rather than only on runs whose host
+  remembered to ask; `profile="none"` opts out. The trace keeps the argument as given
+  and the manifest the profile applied.
 
 ### Phase 5: Evaluation
 - [x] Task-set format (JSONL, one task per line: `question`, optional `id`,

@@ -102,7 +102,7 @@ async def test_host_guides_name_only_real_tools_and_every_playbook():
     assert prompts == set(PLAYBOOKS)
 
     allowed = (tools | set(PLAYBOOKS) | set(PROFILES)
-               | {"resnyn", "run_id", "constraints", "resnyn_mcp", "profile"})
+               | {"resnyn", "run_id", "constraints", "resnyn_mcp", "profile", "none"})
     for guide in HOST_GUIDES:
         text = Path(guide).read_text(encoding="utf-8")
         named = {n.replace("-", "_") for n in re.findall(r"`([a-z][a-z_-]+)`", text)}
