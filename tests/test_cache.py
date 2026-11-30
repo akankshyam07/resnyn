@@ -4,12 +4,12 @@ import json
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
-import httpx
 import pytest
 
 from resnyn import config
 from resnyn.sources import cache
 from resnyn.sources import fetch as fetch_mod
+from resnyn.sources.fetch import httpx
 
 URL = "https://public.example/page?token=secret"
 HTML = "<title>T</title><p>Body text here.</p>"

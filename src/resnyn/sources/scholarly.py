@@ -11,12 +11,10 @@ import re
 import time
 import xml.etree.ElementTree as ET
 
-import httpx
-
 # pydantic (the tool output schema) refuses typing.TypedDict before Python 3.12.
 from typing_extensions import TypedDict
 
-from resnyn.sources.fetch import USER_AGENT
+from resnyn.sources.fetch import USER_AGENT, httpx
 
 logger = logging.getLogger(__name__)
 

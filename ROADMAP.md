@@ -188,8 +188,8 @@ Each phase ends with a working, tested project and a changelog entry.
 - [x] Move to a `src/resnyn/` layout, async throughout, no `nest_asyncio`. The server runs
   as `resnyn-mcp` or `python -m resnyn`; the bare `resnyn` command is kept for the
   phase 4 CLI.
-- [x] Split dependencies: core (`fastmcp`, `python-dotenv`; httpx and pydantic arrive
-  through fastmcp) plus extras `[search]` (Tavily and Firecrawl, both with free tiers),
+- [x] Split dependencies: core (`fastmcp`, `python-dotenv`; httpx, or httpx2 on
+  FastMCP 4, and pydantic arrive through fastmcp) plus extras `[search]` (Tavily and Firecrawl, both with free tiers),
   `[video]`, `[docx]`, `[notion]`, `[diagrams]`, `[memory]`, and `[all]`. Optional
   imports are lazy and name the extra to install; `doctor` reports installed extras.
 - [x] Port tests; keep the untrusted-content sanitiser for text returned to the host.
@@ -484,3 +484,8 @@ Each phase ends with a working, tested project and a changelog entry.
   A third option (FastMCP's 3-to-4 upgrade guide, read 2026-11-30): FastMCP 4 moved to
   httpx2, a drop-in fork with the same API, so the two source modules could import httpx
   and fall back to httpx2, keeping two core dependencies on both FastMCP majors.
+  Done 2026-11-30 with that third option: `sources/fetch.py` imports httpx and falls back
+  to httpx2 (installed by `mcp` SDK 2); `scholarly.py` and the tests take it from there.
+  On fastmcp 4.2.6 without httpx the suite passes apart from tests of uninstalled extras,
+  and a live `fetch` and Crossref `search_papers` succeed through httpx2. Still left:
+  confirm Claude Code against a fastmcp 4 resnyn, then raise the floor.

@@ -16,7 +16,10 @@ from html.parser import HTMLParser
 from typing import NotRequired, TypedDict
 from urllib.parse import urljoin
 
-import httpx
+try:
+    import httpx
+except ImportError:  # fastmcp 4 ships httpx2, a fork with httpx's API, instead of httpx
+    import httpx2 as httpx
 
 from resnyn import config
 from resnyn.sources import cache

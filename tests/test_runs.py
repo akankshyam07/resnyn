@@ -4,10 +4,10 @@ import json
 from pathlib import Path
 from unittest.mock import patch
 
-import httpx
 import pytest
 
 from resnyn.runs import text as textutil
+from resnyn.sources.fetch import httpx
 
 DOC_A = (
     "Pgvector adds vector similarity search to PostgreSQL. It supports HNSW and IVFFlat "

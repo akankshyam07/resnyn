@@ -3,10 +3,10 @@ retry with backoff, and local files. Every network call is mocked."""
 
 from unittest.mock import AsyncMock
 
-import httpx
 import pytest
 
 from resnyn.sources import local, scholarly
+from resnyn.sources.fetch import httpx
 
 CROSSREF_ITEM = {
     "DOI": "10.48550/arXiv.2402.14207",
