@@ -481,3 +481,6 @@ Each phase ends with a working, tested project and a changelog entry.
   (`No module named 'httpx'`), because fastmcp 4 (`fastmcp-slim[client,server]`) no
   longer pulls in httpx, which `sources/fetch.py` imports at module level. Either declare
   `httpx` as a core dependency (a third one) or pin `fastmcp<4` until the move.
+  A third option (FastMCP's 3-to-4 upgrade guide, read 2026-11-30): FastMCP 4 moved to
+  httpx2, a drop-in fork with the same API, so the two source modules could import httpx
+  and fall back to httpx2, keeping two core dependencies on both FastMCP majors.

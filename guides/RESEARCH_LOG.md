@@ -2,6 +2,40 @@
 
 Findings from the scheduled research passes that steer resnyn's roadmap. Newest first.
 
+## 2026-11-30 (second pass)
+
+Five searches (deep-research citation benchmarks, long-form factuality, MCP specification
+changes, successors to BrowseComp-Plus / Mind2Web 2 / DeepScholar-Bench, Codex CLI MCP
+changes) and one page read (FastMCP's 3-to-4 upgrade guide). Every paper hit was already
+logged (2605.06635, 2603.05912, 2512.17776, 2608.05179, 2609.22223) or older than six
+months; BrowseComp-Plus now appears in ACL 2026 proceedings with no successor found. No MCP
+revision after 2026-07-28. One find bears on resnyn's dependencies.
+
+### FastMCP 4 replaces httpx with httpx2
+<https://gofastmcp.com/getting-started/upgrading/from-fastmcp-3.md> (section "FastMCP now
+uses httpx2 exclusively", read verbatim)
+
+- Finding: FastMCP 4 uses httpx2, "a drop-in fork with the same public API", across its
+  whole HTTP stack, and httpx is no longer a dependency. Exceptions raised inside tools
+  from either library are still mapped to `ToolError` during the transition.
+- Implication: explains the `No module named 'httpx'` failure logged earlier today.
+  A third option beside a new core dependency or a `fastmcp<4` pin: `sources/fetch.py` and
+  `sources/scholarly.py` import httpx when present and httpx2 otherwise (their only uses
+  are `AsyncClient` and `except httpx.HTTPError`), keeping the core at fastmcp +
+  python-dotenv on both majors. Not checked: that httpx2 is installed by `fastmcp-slim`
+  (the guide says FastMCP uses it, not which package declares it).
+- Roadmap: open question on MCP 2026-07-28 extended with this option; not built, since
+  the dependency choice was left to the owner.
+
+### Codex CLI drops `codex mcp-server` (unverified)
+<https://developers.openai.com/codex/changelog> (seen only as a search snippet, undated)
+
+- Finding: the deprecated `codex mcp-server` entry point is reported as removed; the
+  November releases (0.167-0.170) otherwise show no MCP change in the snippets read.
+- Implication: none for resnyn. `resnyn bench` passes its server to `codex exec` through
+  `-c mcp_servers.*` overrides, not through `codex mcp-server`.
+- Roadmap: no change.
+
 ## 2026-11-30
 
 Six searches (deep-research citation benchmarks, long-form factuality, MCP specification,
