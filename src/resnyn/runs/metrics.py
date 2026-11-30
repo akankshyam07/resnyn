@@ -136,6 +136,12 @@ def score(run: Run, task: dict[str, Any] | None = None) -> dict[str, Any]:
             # number). Grading a long answer takes judgement, which is the host's job.
             "answer_found": (reference in textutil.normalise(prose)
                              if reference and prose is not None else None),
+            # Whether the answer rests on evidence: found in a verified quote of a claim the
+            # report cites, not only in the host's prose (AcquaBench, arXiv 2607.24054: a
+            # correct answer does not show what it came from).
+            "answer_quoted": (any(reference in textutil.normalise(e["quote"])
+                                  for c in rendered["cited_claims"] for e in c["evidence"])
+                              if reference and rendered else None),
         },
         "self_reported": {
             **{v: _share(stats[f"claims_{v}"], len(claims)) for v in VERDICTS},

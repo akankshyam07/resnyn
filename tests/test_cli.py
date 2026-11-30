@@ -190,11 +190,21 @@ def test_eval_scores_a_run_from_its_ledger_and_task(finished_run, tmp_path, caps
     assert (checked["cited_fetched"], checked["cited_host_supplied"]) == (1, 0)
     assert (checked["gold_sources_stored"], checked["gold_sources_cited"]) == (0.5, 0.5)
     assert checked["answer_found"] is True and checked["tool_calls"] == 1
+    assert checked["answer_quoted"] is False  # stated in the prose, in no cited quote
     assert (verdicts["supported"], verdicts["partial"], verdicts["unjudged"]) == (0.5, 0.5, 0.0)
     assert verdicts["any_unsupported"] is False
     assert checked["missing_profile_sections"] is None
     assert result["by_playbook"]["compare"]["checked"]["answer_found"] == 1.0
     assert sorted(p.name for p in finished_run.path.iterdir()) == before
+
+
+def test_eval_finds_the_answer_in_a_cited_quote(finished_run):
+    checked = metrics.score(finished_run, {"reference_answer": "4  MS"})["checked"]
+    assert checked["answer_found"] is False and checked["answer_quoted"] is True
+    # c2's quote names IVFFlat, but the report cites only c1.
+    assert metrics.score(finished_run, {"reference_answer": "IVFFlat"})["checked"][
+        "answer_quoted"] is False
+    assert metrics.score(finished_run)["checked"]["answer_quoted"] is None
 
 
 def test_eval_counts_headings_the_profile_expects_but_the_report_lacks(capsys):

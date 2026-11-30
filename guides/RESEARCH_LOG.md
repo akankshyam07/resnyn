@@ -2,6 +2,45 @@
 
 Findings from the scheduled research passes that steer resnyn's roadmap. Newest first.
 
+## 2026-11-30 (fourth pass)
+
+Three searches (deep-research citation verification, gold-evidence attribution in agent
+evaluation, MCP specification releases) and three abstracts read through the arXiv API.
+The citation-benchmark hits (2605.06635, 2512.17776, 2603.05912, 2608.05179, 2607.12257)
+were already logged or older than six months. 2026-07-28 is still the latest MCP release.
+
+### Success Is Not Self-Explanatory: Auditing Success Provenance in Agent Evaluation (AcquaBench)
+<https://arxiv.org/abs/2607.24054> (2026-07-27; abstract read)
+
+- Finding: swaps the target value in sources for the correct one (GOLD) or a matched wrong
+  one (SHAM); GOLD beats SHAM by 19.1-25.9 points, and a 5.0-point model gap shrinks to
+  -0.6 once the correct value is available. Correctness alone hides where success came from.
+- Implication: an answer-accuracy column should sit beside a check that the answer rests on
+  stored evidence. resnyn has every cited quote, so this is a string check, no model.
+- Roadmap: built as `checked.answer_quoted` in `resnyn eval` (phase 5 metrics item).
+
+### From Research Goals to Scientific Closure (PhysClosureBench)
+<https://arxiv.org/abs/2610.21767> (2026-10-15; abstract read)
+
+- Finding: 50 physics research tasks; the best model reaches full closure (RC4) in 32.7%
+  of attempts, 36.2% of attempts scoring 8/10 or more still fall short of it, and every
+  model closes far fewer tasks in all three runs than in at least one.
+- Implication: one run per question overstates reliability. `resnyn eval` averages
+  repeated runs of a question; reporting the share of questions every run got right
+  (pass^k style) is a possible follow-up once bench repeats tasks.
+- Roadmap: no change yet.
+
+### Auditing Agent Actions through Query-Conditioned Attribution (A^3Bench)
+<https://arxiv.org/abs/2609.33676> (2026-09-27; abstract read)
+
+- Finding: 1,396 auditing queries asking which history units an agent action rests on;
+  small open-weight proposers using gradient saliency beat a frontier-model baseline on
+  source accuracy (64.5% vs 60.4%).
+- Implication: needs model internals, so nothing transfers directly; resnyn's trace and
+  claim-to-quote links already give deterministic provenance for the report, which is
+  the cheaper path when the harness records it at write time.
+- Roadmap: no change.
+
 ## 2026-11-30 (third pass)
 
 Five searches (deep-research citation benchmarks, MCP specification changes, long-form

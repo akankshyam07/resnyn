@@ -405,6 +405,14 @@ Each phase ends with a working, tested project and a changelog entry.
   reports with at least one claim the host judged unsupported: arXiv 2611.04375 finds
   1-2% of claims refuted but 37-41% of LLM-written memos holding at least one, a gap a
   claim-level rate hides.
+  Beside `answer_found` (the reference answer appears in the report's prose), `checked`
+  carries `answer_quoted`: the answer appears, after the same folding, in a verified quote
+  of a claim the report cites. A run whose answer is right but quoted nowhere got it from
+  the host's prior or from text it never stored, and an answer-accuracy column alone
+  cannot tell the two apart. AcquaBench (arXiv 2607.24054) finds that a correct answer
+  "can conceal why an agent succeeded" and asks benchmarks to report whether the
+  information state supported it; for a harness that stores every quote, that check needs
+  no model.
 - [x] Compare playbooks side by side; a Markdown summary for PRs. `resnyn eval` prints
   Markdown tables of per-playbook means and a per-run table; `--json` for the data.
 - [x] Compare hosts side by side. `resnyn eval --by host` prints one column of means per
