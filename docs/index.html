@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/light/style.css" />
-    <link rel="stylesheet" href="./styles.css?v=8" />
+    <link rel="stylesheet" href="./styles.css?v=9" />
     <script>document.documentElement.classList.add("js");</script>
   </head>
   <body>
@@ -31,6 +31,7 @@
         <span>resnyn</span>
       </a>
       <nav class="island-links" aria-label="Sections">
+        <a href="#demo">Demo</a>
         <a href="#problem">Why</a>
         <a href="#how">How it works</a>
         <a href="#case">Case study</a>
@@ -46,6 +47,7 @@
     </header>
     <div class="sheet" id="sheet" data-sheet hidden>
       <nav aria-label="Menu">
+        <a href="#demo">Demo</a>
         <a href="#problem">Why</a>
         <a href="#how">How it works</a>
         <a href="#case">Case study</a>
@@ -121,6 +123,19 @@
             <span>arXiv</span><span>OpenAlex</span><span>Crossref</span><span>Semantic Scholar</span><span>PDFs</span><span>Web pages</span><span>Local files</span><span>Stack Exchange API</span><span>Your agent's web search</span>
             <span aria-hidden="true">arXiv</span><span aria-hidden="true">OpenAlex</span><span aria-hidden="true">Crossref</span><span aria-hidden="true">Semantic Scholar</span><span aria-hidden="true">PDFs</span><span aria-hidden="true">Web pages</span><span aria-hidden="true">Local files</span><span aria-hidden="true">Stack Exchange API</span><span aria-hidden="true">Your agent's web search</span>
           </div>
+        </div>
+      </section>
+
+      <!-- DEMO -->
+      <section class="section demo" id="demo" aria-labelledby="demo-h">
+        <div class="wrap">
+          <p class="tag reveal">The 20-second version</p>
+          <h2 class="display reveal" id="demo-h">Paraphrase in, rejection out.<br /><em>Exact words in, claim stored.</em></h2>
+          <figure class="bezel demo-frame reveal">
+            <div class="bezel-core">
+              <img src="demo.svg" width="1200" height="675" alt="Animated demo: an agent's paraphrased quote is rejected and the exact quote from NIST SP 800-207 is verified. One real run: 15 sources, 28 claims, quote validity 1.0, zero model calls. Every run replays: 76 of 76 calls, ledger matches." />
+            </div>
+          </figure>
         </div>
       </section>
 

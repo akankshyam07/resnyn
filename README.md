@@ -2,6 +2,10 @@
 
 *Pronounced "reasonin'".*
 
+<p align="center">
+  <a href="https://akankshyam07.github.io/resnyn/#demo"><img src="docs/demo.svg" width="100%" alt="resnyn in 20 seconds: a paraphrased quote is rejected, the exact quote is verified, one real run with 15 sources and 28 claims at quote validity 1.0, and a replay that matches 76 of 76 calls." /></a>
+</p>
+
 **A research harness for the coding agent you already use.** resnyn runs as an MCP
 server next to Claude Code, Codex or any other MCP client. Your agent does the
 thinking. resnyn gives it research tools that need no API keys, keeps a ledger that

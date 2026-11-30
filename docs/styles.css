@@ -371,3 +371,8 @@ code { font-size: 0.86em; }
   .hero-title .line > span { animation: none; }
   .marquee-track { animation: none; }
 }
+
+/* Demo ad */
+.demo-frame { margin: 56px 0 0; }
+.demo-frame .bezel-core { padding: 0; overflow: hidden; line-height: 0; }
+.demo-frame img { display: block; width: 100%; height: auto; }
