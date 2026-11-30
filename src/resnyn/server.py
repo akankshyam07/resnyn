@@ -76,6 +76,13 @@ def _serve_skill(server: FastMCP) -> str:
 
 SKILL_SERVING = _serve_skill(mcp)
 
+# doctor's line for each SKILL_SERVING value.
+_SKILL_CHECKS = {
+    "extension": "ok — MCP Skills extension (skills/list, skills/get) and skill:// resources",
+    "resources": "ok — skill:// resources only; fastmcp 4.2+ adds skills/list (SEP-2640)",
+    "none": "skipped — fastmcp before 3 cannot serve skill://; copy src/resnyn/skills/ instead",
+}
+
 # Optional extras and the top-level modules that prove each one is installed.
 _EXTRAS: dict[str, tuple[str, ...]] = {
     "search": ("tavily", "firecrawl"),
@@ -122,6 +129,8 @@ def doctor() -> DoctorResult:
                 "output_dir":        "ok — <path>" | "error: <reason>",
                 "runs_dir":          "ok — <path> (N run[s])" | "error: <reason>",
                 "fetch_cache":       "ok — <path> (N pages[, offline])" | "error: <reason>",
+                "skill":             "ok — <how skill://resnyn-research/SKILL.md is served>"
+                                     | "skipped — <why the skill is not served>",
             },
             "extras": {"search": bool, "video": bool, "docx": bool, "notion": bool,
                        "diagrams": bool, "memory": bool, "pdf": bool, "extract": bool},
@@ -168,6 +177,9 @@ def doctor() -> DoctorResult:
                                  f"{', offline' if config.OFFLINE else ''})")
     except OSError as exc:
         checks["fetch_cache"] = f"error: {exc}"
+
+    # ── Host skill (set once at import by _serve_skill) ──────────────────────
+    checks["skill"] = _SKILL_CHECKS[SKILL_SERVING]
 
     ready = all(
         v == "ok" or v.startswith("ok —") or v.startswith("skipped")

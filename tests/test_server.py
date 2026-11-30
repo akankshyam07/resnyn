@@ -30,12 +30,13 @@ def test_doctor_reports_no_model_checks(tmp_path):
 
     assert set(result) == {"checks", "extras", "ready"}
     assert set(result["checks"]) == {"tavily", "firecrawl", "youtube", "memory", "output_dir",
-                                     "runs_dir", "fetch_cache"}
+                                     "runs_dir", "fetch_cache", "skill"}
     assert set(result["extras"]) == {"search", "video", "docx", "notion", "diagrams", "memory",
                                   "pdf", "extract"}
     assert result["checks"]["tavily"].startswith("skipped")
     assert result["checks"]["memory"] == "ok — 2 past runs found"
     assert result["checks"]["runs_dir"].endswith("(0 runs)")
+    assert result["checks"]["skill"] == server._SKILL_CHECKS[server.SKILL_SERVING]
     assert result["ready"] is True
 
 
@@ -149,3 +150,21 @@ async def test_survey_playbook_is_served_with_the_protocol(tmp_path):
     assert "breadth-first survey" in started["playbook"]
     assert "check_sufficiency" in started["playbook"]
     assert 'playbook="survey"' in prompt.messages[0].content.text
+
+
+def test_doctor_skill_check_covers_every_serving_mode(tmp_path):
+    """Each way _serve_skill can end has a doctor line, and none of them blocks ready."""
+    from resnyn import server
+
+    for mode in ("extension", "resources", "none"):
+        with (
+            patch.object(server, "SKILL_SERVING", mode),
+            patch.object(server, "config") as mock_config,
+        ):
+            mock_config.TAVILY_API_KEY = ""
+            mock_config.FIRECRAWL_API_KEY = ""
+            mock_config.YOUTUBE_API_KEY = ""
+            mock_config.DEFAULT_OUTPUT_DIR = str(tmp_path)
+            result = server.doctor()
+        assert result["checks"]["skill"] == server._SKILL_CHECKS[mode]
+        assert result["ready"] is True

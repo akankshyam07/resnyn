@@ -248,8 +248,10 @@ Each phase ends with a working, tested project and a changelog entry.
   (`src/resnyn/skills/`, shipped as package data) and the server registers the skill at
   start-up: on fastmcp 4.2 and later through fastmcp's SEP-2640 provider, on fastmcp 3 to
   4.1 as a plain `skill://resnyn-research/SKILL.md` resource, on older fastmcp not at all.
-  A test reads the served file back and compares it with the one on disk. Not done: a
-  `doctor` line saying which of the three applies.
+  A test reads the served file back and compares it with the one on disk. `doctor` (tool
+  and CLI) has a `skill` line saying which of the three applies, so a user whose host
+  lists no resnyn skill can tell whether their fastmcp serves it at all; serving none
+  only skips, it does not make the server not ready.
 - [x] The `doctor` tool checks the run directory, cache, optional keys and extras, with
   no model checks because there are no models. The `resnyn doctor` command is the
   phase 4 CLI item.
