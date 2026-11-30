@@ -8,6 +8,7 @@ import importlib.util
 import logging
 import os
 import time
+from pathlib import Path
 from typing import Any
 
 from fastmcp import Context, FastMCP
@@ -48,6 +49,32 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 mcp = FastMCP("resnyn")
+
+SKILL_DIR = Path(__file__).parent / "skills" / "resnyn-research"
+
+
+def _serve_skill(server: FastMCP) -> str:
+    """Serve the host skill as skill://resnyn-research/SKILL.md; return how it is served.
+
+    fastmcp >= 4.2 implements the MCP Skills extension (SEP-2640: skills/list and
+    skills/get on protocol 2026-07-28). fastmcp 3 to 4.1 only expose the files as
+    resources. Older releases have neither, and the server runs without the skill.
+    """
+    try:
+        from fastmcp.skills import Skill
+        from fastmcp.skills.provider import SkillCatalogProvider
+    except ImportError:
+        try:
+            from fastmcp.server.providers.skills import SkillProvider
+        except ImportError:
+            return "none"
+        server.add_provider(SkillProvider(SKILL_DIR))
+        return "resources"
+    server.add_provider(SkillCatalogProvider([Skill.from_directory(SKILL_DIR)]))
+    return "extension"
+
+
+SKILL_SERVING = _serve_skill(mcp)
 
 # Optional extras and the top-level modules that prove each one is installed.
 _EXTRAS: dict[str, tuple[str, ...]] = {

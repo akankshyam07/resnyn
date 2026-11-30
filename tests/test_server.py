@@ -81,7 +81,7 @@ async def test_every_tool_declares_a_typed_output_schema():
         "supported", "partial", "unsupported"]
 
 
-HOST_GUIDES = ("skills/resnyn-research/SKILL.md", "skills/codex-AGENTS.md")
+HOST_GUIDES = ("src/resnyn/skills/resnyn-research/SKILL.md", "src/resnyn/skills/codex-AGENTS.md")
 
 
 async def test_host_guides_name_only_real_tools_and_every_playbook():
@@ -118,6 +118,22 @@ def test_skill_frontmatter_is_loadable():
     fields = dict(line.split(": ", 1) for line in head.strip().splitlines())
     assert fields["name"] == "resnyn-research"
     assert 50 < len(fields["description"]) <= 1024
+
+
+async def test_skill_is_served_over_mcp():
+    """A host that reads skills from MCP servers gets the installed skill, byte for byte."""
+    from pathlib import Path
+
+    from fastmcp import Client
+
+    from resnyn import server
+
+    assert server.SKILL_SERVING in ("extension", "resources")
+    async with Client(server.mcp) as client:
+        listed = {str(r.uri) for r in await client.list_resources()}
+        contents = await client.read_resource("skill://resnyn-research/SKILL.md")
+    assert "skill://resnyn-research/SKILL.md" in listed
+    assert contents[0].text == Path(HOST_GUIDES[0]).read_text(encoding="utf-8")
 
 
 async def test_survey_playbook_is_served_with_the_protocol(tmp_path):

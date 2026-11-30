@@ -236,11 +236,20 @@ Each phase ends with a working, tested project and a changelog entry.
 - [x] Playbooks as MCP prompts: `iterative` (today's loop, rewritten as instructions),
   `survey` (breadth-first: search wide first, then outline from the categories found),
   `fact_check`, `literature_review`, `compare`.
-- [x] A Claude Code skill (`skills/resnyn-research/SKILL.md`) and an `AGENTS.md` snippet
-  for Codex (`skills/codex-AGENTS.md`). Both are thin: they say when to use resnyn, how
+- [x] A Claude Code skill (`src/resnyn/skills/resnyn-research/SKILL.md`) and an `AGENTS.md` snippet
+  for Codex (`src/resnyn/skills/codex-AGENTS.md`). Both are thin: they say when to use resnyn, how
   to pick a playbook and the rules that hold for all of them, and defer to the playbook
   text `start_run` returns, so there is one copy of the protocol. A test fails if either
   names a tool or playbook the server doesn't have.
+- [x] Serve the skill from the server, so connecting resnyn is enough to install it. The
+  MCP Skills extension (SEP-2640, Final; skills/list and skills/get over resources, on
+  protocol 2026-07-28) serves Agent Skills as `skill://` resources, and Claude Code 2.1.332
+  lists skills from MCP servers (beta) as `server:skill`. The guides moved into the package
+  (`src/resnyn/skills/`, shipped as package data) and the server registers the skill at
+  start-up: on fastmcp 4.2 and later through fastmcp's SEP-2640 provider, on fastmcp 3 to
+  4.1 as a plain `skill://resnyn-research/SKILL.md` resource, on older fastmcp not at all.
+  A test reads the served file back and compares it with the one on disk. Not done: a
+  `doctor` line saying which of the three applies.
 - [x] The `doctor` tool checks the run directory, cache, optional keys and extras, with
   no model checks because there are no models. The `resnyn doctor` command is the
   phase 4 CLI item.
@@ -468,3 +477,7 @@ Each phase ends with a working, tested project and a changelog entry.
   per connection; resnyn passes its suite on fastmcp 4.2.5 and 3.4.2 and negotiates
   2026-07-28 over stdio (see `guides/RESEARCH_LOG.md`, 2026-11-23 second pass). Left:
   confirm Claude Code against a fastmcp 4 resnyn, then raise the floor to `fastmcp>=4`.
+  Found 2026-11-30: a fresh install against fastmcp 4.2.6 fails to import
+  (`No module named 'httpx'`), because fastmcp 4 (`fastmcp-slim[client,server]`) no
+  longer pulls in httpx, which `sources/fetch.py` imports at module level. Either declare
+  `httpx` as a core dependency (a third one) or pin `fastmcp<4` until the move.

@@ -2,6 +2,54 @@
 
 Findings from the scheduled research passes that steer resnyn's roadmap. Newest first.
 
+## 2026-11-30
+
+Six searches (deep-research citation benchmarks, long-form factuality, MCP specification,
+benchmark successors, Claude Code MCP changes, MCP skills) and two fetch subagents
+(Claude Code changelog; SEP-2640 and the Skills extension overview). Again no November
+2026 arXiv paper on citation verification, long-form factuality or a successor to
+BrowseComp-Plus, Mind2Web 2 or DeepScholar-Bench; the search hits were already logged or
+older than six months (FaStFact 2510.12839, MAD-Fact 2510.22967, 2512.13059). Two finds
+change resnyn, and this pass built the first.
+
+### MCP Skills extension (SEP-2640)
+<https://modelcontextprotocol.io/seps/2640-skills-extension>,
+<https://modelcontextprotocol.io/extensions/skills/overview> (SEP status Final, created
+2026-04-23; read verbatim up to "Directory Listing", the rest of the SEP only as a summary)
+
+- Finding: servers serve Agent Skills as `skill://<path>/SKILL.md` resources and, when
+  they declare `io.modelcontextprotocol/skills` under `capabilities.extensions`, MUST
+  answer `skills/list` and `skills/get` (frontmatter plus a manifest of sha256 digests and
+  sizes). The overview says SDK and host support is still being implemented.
+- Implication: resnyn's Claude Code skill no longer has to be copied by hand; the server
+  can serve it. fastmcp 4.2.6 implements the extension (`fastmcp.skills.provider`),
+  fastmcp 3 has only the resource-only `SkillProvider` (deprecated in 4.2, removed in 4.3).
+- Roadmap: new Phase 3 item, shipped this pass. Checked: over stdio on fastmcp 4.2.6,
+  `skills/list`, `skills/get` and `resources/read` return the packaged SKILL.md byte for
+  byte. Not checked: Claude Code actually listing it.
+
+### Claude Code 2.1.331 and 2.1.332
+<https://code.claude.com/docs/en/changelog> (2.1.332, 25 Nov 2026; 2.1.331, 23 Nov)
+
+- Finding: 2.1.332 adds "skills from MCP servers (beta)", shown as `server:skill` in the `/`
+  menu; it also fixes task-backed MCP calls with task ids over 128 characters, and both
+  releases show more of a long MCP tool description in Code Mode's tool search.
+- Implication: the host side of SEP-2640 exists in the agent resnyn targets first. Long
+  tool docstrings are less likely to be cut, so the key-fields-in-descriptions rule from
+  the outputSchema item still holds and costs less.
+- Roadmap: covered by the item above.
+
+### fastmcp 4 no longer installs httpx (found while testing, not from a search)
+
+- Finding: `pip install resnyn fastmcp==4.2.6` imports fail with `No module named
+  'httpx'`; fastmcp 4 depends on `fastmcp-slim[client,server]`, which does not bring
+  httpx, and `sources/fetch.py` imports it at module level.
+- Implication: the "httpx arrives with fastmcp" assumption behind the two-dependency core
+  breaks on fastmcp 4. Recorded under the MCP 2026-07-28 open question in ROADMAP.md;
+  not fixed here, because the fix (a third core dependency or a `fastmcp<4` pin) is the
+  owner's call.
+- Roadmap: open question extended.
+
 ## 2026-11-29
 
 Five searches (deep-research citation benchmarks, long-form factuality, MCP specification,

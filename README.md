@@ -100,10 +100,15 @@ To have the agent reach for resnyn without being told, give it the host guide. B
 are short pointers to the playbooks, and a test keeps the tool names in them in step with
 the server:
 
-- **Claude Code:** copy [`skills/resnyn-research/`](skills/resnyn-research/SKILL.md) into
+- **Claude Code:** the server serves the skill itself as
+  `skill://resnyn-research/SKILL.md` through the MCP Skills extension (`skills/list`,
+  `skills/get`) when it runs on fastmcp 4.2 or later, and Claude Code 2.1.332 and later
+  list MCP skills as `<server name>:resnyn-research` (beta; not yet tried with resnyn). On older fastmcp the file is only a
+  resource; then copy
+  [`src/resnyn/skills/resnyn-research/`](src/resnyn/skills/resnyn-research/SKILL.md) into
   `~/.claude/skills/` (or a project's `.claude/skills/`).
-- **Codex:** paste [`skills/codex-AGENTS.md`](skills/codex-AGENTS.md) into your project's
-  `AGENTS.md` (or `~/.codex/AGENTS.md`).
+- **Codex:** paste [`src/resnyn/skills/codex-AGENTS.md`](src/resnyn/skills/codex-AGENTS.md)
+  into your project's `AGENTS.md` (or `~/.codex/AGENTS.md`).
 
 Each run lives in `~/.resnyn/runs/<run_id>/` (set `RESNYN_RUNS_DIR` to move it):
 `manifest.json`, an append-only `trace.jsonl` of every tool call, `ledger.json`, the
