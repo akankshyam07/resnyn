@@ -293,6 +293,35 @@ def test_eval_pairs_hosts_on_the_questions_they_share(finished_run, capsys):
     assert "| metric | - (1) | codex (2) |" in out and "| claims | 2 | 2 |" in out
 
 
+def test_eval_says_whether_every_run_of_a_question_found_the_answer(
+        finished_run, tmp_path, capsys):
+    """pass@k beside pass^k: some run answered vs every run answered."""
+    store._open_runs.clear()
+    for body in ("use pgvector [c1]", "pinecone, maybe"):
+        run = store.Run.create("pgvector or Pinecone?", "compare")
+        report.render(run, "t", [{"heading": "h", "body": body}], "s")
+    store.Run.create("an open run is not scored for answers", "compare")
+    tasks = tmp_path / "tasks.jsonl"
+    tasks.write_text(json.dumps({"question": "pgvector or pinecone?",
+                                 "reference_answer": "use pgvector"}) + "\n")
+
+    assert cli.main(["eval", "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["repeated_by_playbook"] == {}  # no task, so no reference answer
+    assert cli.main(["eval", "--tasks", str(tasks), "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    # The fixture's run and the first new one answer; the second does not.
+    assert result["repeated_by_playbook"] == {"compare": {
+        "questions": 1, "runs": 3, "answer_found_any_run": 1.0,
+        "answer_found_every_run": 0.0, "answer_quoted_every_run": 0.0}}
+    assert result["repeated_by_host"].keys() == {"-"}
+
+    assert cli.main(["eval", "--tasks", str(tasks)]) == 0
+    out = capsys.readouterr().out
+    assert "## Repeated questions" in out and "| metric | compare |" in out
+    assert "| answer_found_every_run | 0 |" in out
+
+
 def test_eval_reports_bad_task_files_and_empty_selections(tmp_path, capsys):
     tasks = tmp_path / "tasks.jsonl"
     tasks.write_text('{"question": ""}\n')
@@ -342,6 +371,25 @@ def test_bench_drives_the_host_per_task_and_scores_its_runs(tmp_path, capsys):
     assert 'playbook "survey"' in prompt and "Is HNSW fast?" in prompt
     assert "secret" not in prompt and "g.example" not in prompt
 
+
+
+def test_bench_repeat_runs_the_task_set_again(tmp_path, capsys):
+    store._open_runs.clear()
+    tasks = tmp_path / "tasks.jsonl"
+    tasks.write_text(json.dumps({"question": "Is HNSW fast?", "reference_answer": "yes"}) + "\n")
+
+    def agent(argv, stdin, cwd, timeout):
+        """Stand in for the agent: each call leaves its own finished run."""
+        run = store.Run.create("Is HNSW fast?", "survey")
+        report.render(run, "t", [{"heading": "h", "body": "yes"}], "s")
+        return 0, "done"
+
+    with patch("resnyn.runs.runner._spawn", side_effect=agent) as spawn:
+        assert cli.main(["bench", "--tasks", str(tasks), "--playbook", "survey",
+                         "--repeat", "3", "--json"]) == 0
+    assert spawn.call_count == 3
+    result = json.loads(capsys.readouterr().out)
+    assert len({r["run_id"] for r in result["tasks"]}) == 3
 
 def test_bench_json_codex_command_and_failures(tmp_path, capsys):
     from resnyn.runs import runner

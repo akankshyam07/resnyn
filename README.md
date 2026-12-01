@@ -187,6 +187,9 @@ stored beside the name: a label for `resnyn eval --by host`, never a model resny
 To compare two hosts, run the same task set once per host and then `resnyn eval --tasks
 tasks.jsonl --by host`; the output says how many questions every host has a run for, and
 when only some are shared it repeats the tables over those questions alone.
+`bench --repeat N` runs the task set N times; for every question run more than once
+with a reference answer, `eval` then gives the share some run answered and the share every
+run answered, since one correct run overstates how reliably a host gets it right.
 
 `replay` repeats every recorded call that changed the run into a scratch copy, using
 only the fetch cache (no network), and compares the result with the run's ledger. A

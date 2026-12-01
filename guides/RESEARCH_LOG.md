@@ -2,6 +2,40 @@
 
 Findings from the scheduled research passes that steer resnyn's roadmap. Newest first.
 
+## 2026-12-01
+
+Three searches (deep-research citation verification, MCP specification releases, pass^k
+and repeated-run reliability of agents) and two abstracts read through the arXiv API.
+Citation-benchmark hits (2605.06635, 2603.05912, 2512.17776, 2608.05179) were already
+logged; 2026-07-28 is still the latest MCP release, and the newer changelog items (SEP-414
+trace context in `_meta`, resource-not-found as -32602) need no change in resnyn.
+
+### One Success Isn't Reliability: Thinkingbox
+<https://arxiv.org/abs/2608.19741> (2026-08-20, v5 2026-10-31; abstract read)
+
+- Finding: 507 policy-conditioned workflows with MCP-compatible tool sessions; Claude Opus
+  5 falls from 66.50% pass@1 to 47.53% pass^20, Kimi-K3 from 57.37% to 17.60%.
+- Implication: a mean over single runs overstates how reliably a host answers; with runs
+  stored per question, the all-runs-correct share is a count, no model.
+- Roadmap: built as `bench --repeat` and the repeated-questions table in `resnyn eval`.
+
+### A Hierarchical Statistical Framework for Evaluating Agent Reliability
+<https://arxiv.org/abs/2611.19614> (2026-11-14; abstract read)
+
+- Finding: scenario / instance / sample hierarchy over mean pass rate, pass@k and pass^k,
+  with exact finite-sample variances of the unbiased pass@k and pass^k estimators.
+- Implication: once bench passes are larger, eval can report pass^k at a fixed k with an
+  error bar instead of the plain all-runs share.
+- Roadmap: noted as not done under the repeated-runs item.
+
+### On Randomness in Agentic Evals
+<https://arxiv.org/abs/2602.07150> (2026-02; search result only, not read, unverified)
+
+- Finding (per the search summary): ten runs of six agent setups on SWE-Bench-Verified
+  differ by up to 24.9 points between best and worst case; recommends reporting pass^k.
+- Implication: same as above; supports repeating tasks before comparing hosts.
+- Roadmap: no further change.
+
 ## 2026-11-30 (fourth pass)
 
 Three searches (deep-research citation verification, gold-evidence attribution in agent

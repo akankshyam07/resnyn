@@ -217,6 +217,7 @@ def _eval(run_ids: list[str], tasks_file: str, limit: int, as_json: bool,
         result[f"by_{key}"] = {name: {"runs": len(g), **metrics.mean_scores(g)}
                                for name, g in sorted(groups.items())}
         result[f"paired_by_{key}"] = metrics.paired(scores, key)
+        result[f"repeated_by_{key}"] = metrics.repeated(scores, key)
     result["tasks_without_run"] = [t["id"] for t in tasks if t["id"] not in answered]
     if as_json:
         print(json.dumps(result, indent=2, ensure_ascii=False))
@@ -251,6 +252,14 @@ def _eval(run_ids: list[str], tasks_file: str, limit: int, as_json: bool,
         if 0 < shared < asked:
             tables(pairs["means"], ", shared questions only",
                    f" over the {shared} question{'s' if shared != 1 else ''} every column answered")
+    if repeats := result[f"repeated_by_{by}"]:
+        print("\n## Repeated questions\n\nQuestions with a reference answer that a "
+              f"{by} ran more than once: the share some run answered and the share every "
+              "run answered. A gap between the two is unreliability one run hides.\n")
+        print(_row(["metric", *repeats]))
+        print(_row(["---"] * (len(repeats) + 1)))
+        for key in next(iter(repeats.values())):
+            print(_row([key, *(_value(r[key]) for r in repeats.values())]))
     print("\n## Runs\n")
     print(_row(["run", "playbook", "host", "status", "task", "quote validity",
                 "uncited sentences", "supported", "partial", "unsupported"]))
@@ -266,10 +275,11 @@ def _eval(run_ids: list[str], tasks_file: str, limit: int, as_json: bool,
 
 
 def _bench(tasks_file: str, host: str, playbook: str, timeout: float, model: str,
-           limit: int, as_json: bool) -> int:
+           limit: int, as_json: bool, repeat: int = 1) -> int:
     """Run the host agent headless on each task, then score the runs it finished or left.
 
-    Exit status 1 when any task ended without a finished run.
+    With `repeat` above one the whole task set runs that many times, one pass after
+    another. Exit status 1 when any task ended without a finished run.
     """
     from resnyn.runs import metrics, runner
     from resnyn.runs.playbooks import PLAYBOOKS
@@ -281,9 +291,9 @@ def _bench(tasks_file: str, host: str, playbook: str, timeout: float, model: str
     if not tasks:
         raise RunError(f"{tasks_file} holds no tasks")
     results = []
-    for number, task in enumerate(tasks, 1):
+    for number, task in enumerate(tasks * repeat, 1):
         if not as_json:
-            print(f"[{number}/{len(tasks)}] {_plain(task['id'])}: {host} is researching "
+            print(f"[{number}/{len(tasks) * repeat}] {_plain(task['id'])}: {host} is researching "
                   f"{_plain(task['question'], 70)}", file=sys.stderr, flush=True)
         result = runner.run_task(task, host, playbook, timeout, model)
         results.append(result)
@@ -389,6 +399,9 @@ def _parser() -> argparse.ArgumentParser:
     bench.add_argument("--timeout", type=float, default=1800,
                        help="seconds allowed per task (default 1800)")
     bench.add_argument("--limit", type=int, default=0, help="only the first N tasks")
+    bench.add_argument("--repeat", type=int, default=1, metavar="N",
+                       help="run the task set N times, so eval can say whether every run "
+                            "of a question found its answer (default 1)")
     bench.add_argument("--json", action="store_true", help="machine-readable output")
 
     doctor = commands.add_parser("doctor", help="check configuration")
@@ -404,7 +417,8 @@ def main(argv: list[str] | None = None) -> int:
             return _doctor(args.json)
         if args.command == "bench":
             return _bench(args.tasks, args.host, args.playbook, max(1.0, args.timeout),
-                          args.model, max(0, args.limit), args.json)
+                          args.model, max(0, args.limit), args.json,
+                          max(1, min(args.repeat, 20)))
         if args.command == "eval":
             return _eval(args.run_ids, args.tasks, max(1, min(args.limit, 200)), args.json,
                          args.by)

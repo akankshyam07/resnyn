@@ -186,6 +186,37 @@ def paired(scores: list[dict[str, Any]], key: str) -> dict[str, Any]:
     }
 
 
+def repeated(scores: list[dict[str, Any]], key: str) -> dict[str, Any]:
+    """Answer consistency per `key` over questions it ran at least twice with a reference.
+
+    `answer_found_any_run` is the share of those questions some run answered (pass@k
+    style), `answer_found_every_run` the share every run answered (pass^k with k = the
+    runs made). One correct run overstates reliability: Thinkingbox (arXiv 2608.19741)
+    sees the best model fall from 66.5% pass@1 to 47.5% pass^20. Groups with no repeated
+    question are left out.
+    """
+    groups: dict[str, dict[str, list[dict[str, Any]]]] = {}
+    for s in scores:
+        if s["checked"]["answer_found"] is not None:
+            groups.setdefault(s[key] or "-", {}).setdefault(
+                textutil.normalise(s["question"]), []).append(s["checked"])
+    result = {}
+    for name, questions in sorted(groups.items()):
+        runs = [r for r in questions.values() if len(r) > 1]
+        if runs:
+            result[name] = {
+                "questions": len(runs),
+                "runs": sum(map(len, runs)),
+                "answer_found_any_run": _share(
+                    sum(any(c["answer_found"] for c in r) for r in runs), len(runs)),
+                "answer_found_every_run": _share(
+                    sum(all(c["answer_found"] for c in r) for r in runs), len(runs)),
+                "answer_quoted_every_run": _share(
+                    sum(all(c["answer_quoted"] for c in r) for r in runs), len(runs)),
+            }
+    return result
+
+
 def _quote_holds(run: Run, item: dict[str, Any], texts: dict[str, str]) -> bool:
     """Whether the stored document still has this quote at the recorded offsets."""
     doc_id = item["doc_id"]

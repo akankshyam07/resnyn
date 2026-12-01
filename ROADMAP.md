@@ -434,6 +434,18 @@ Each phase ends with a working, tested project and a changelog entry.
   two bench passes did not complete the same tasks. No significance test: with a handful of questions it
   would claim more than the data holds. Not done: recording the model of a run that
   `bench` did not start or started without `--model`.
+- [x] Repeated runs of a question. `resnyn bench --repeat N` runs the task set N times,
+  and `resnyn eval` gives, per playbook or host, the questions with a reference answer
+  that column ran more than once: the share some run answered (`answer_found_any_run`,
+  pass@k style), the share every run answered (`answer_found_every_run`, pass^k with k the
+  runs made) and the share where every run's answer sat in a cited quote
+  (`answer_quoted_every_run`). `--json` carries it as `repeated_by_playbook` /
+  `repeated_by_host`. Thinkingbox (arXiv 2608.19741) sees the strongest model fall from
+  66.5% pass@1 to 47.5% pass^20, and PhysClosureBench (arXiv 2610.21767) finds every model
+  closes far fewer tasks in all three runs than in one, so a mean over single runs
+  overstates reliability. Not done: the unbiased pass^k estimator and its variance for a
+  fixed k below the runs made (arXiv 2611.19614 derives both); runs per question differ, so
+  "every run" is the plain, conservative reading.
 - [x] A small offline smoke set in CI using recorded traces (no network, no agent).
   `tests/smoke/` holds one finished run exactly as the MCP tools wrote it (an HTML page, a
   syndicated near-duplicate, host-supplied text, a typography-folded quote, a
