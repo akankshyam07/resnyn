@@ -313,13 +313,32 @@ def test_eval_says_whether_every_run_of_a_question_found_the_answer(
     # The fixture's run and the first new one answer; the second does not.
     assert result["repeated_by_playbook"] == {"compare": {
         "questions": 1, "runs": 3, "answer_found_any_run": 1.0,
-        "answer_found_every_run": 0.0, "answer_quoted_every_run": 0.0}}
+        "answer_found_every_run": 0.0, "answer_quoted_every_run": 0.0,
+        "k": 3, "answer_pass_at_k": 1.0, "answer_pass_hat_k": 0.0}}
     assert result["repeated_by_host"].keys() == {"-"}
 
     assert cli.main(["eval", "--tasks", str(tasks)]) == 0
     out = capsys.readouterr().out
     assert "## Repeated questions" in out and "| metric | compare |" in out
     assert "| answer_found_every_run | 0 |" in out
+
+
+def test_repeated_estimates_pass_at_k_at_one_k_for_every_column():
+    """k is the fewest runs any repeated question has, shared by every column."""
+    def score(group, question, found):
+        return {"question": question, "playbook": group,
+                "checked": {"answer_found": found, "answer_quoted": False}}
+
+    scores = [score("a", "q", f) for f in (True, True, False, True)]
+    scores += [score("b", "q", f) for f in (True, False)]
+    scores += [score("c", "q", True)]  # run once: left out, and does not set k
+    result = metrics.repeated(scores, "playbook")
+    assert result.keys() == {"a", "b"}
+    # a: 3 of 4 runs answered, so pass^2 = C(3,2)/C(4,2) = 0.5 while every-run is 0.
+    assert result["a"]["k"] == result["b"]["k"] == 2
+    assert result["a"]["answer_found_every_run"] == 0.0
+    assert (result["a"]["answer_pass_at_k"], result["a"]["answer_pass_hat_k"]) == (1.0, 0.5)
+    assert (result["b"]["answer_pass_at_k"], result["b"]["answer_pass_hat_k"]) == (1.0, 0.0)
 
 
 def test_eval_reports_bad_task_files_and_empty_selections(tmp_path, capsys):

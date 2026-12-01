@@ -11,6 +11,7 @@ Read-only, and like the rest of resnyn it calls no model.
 """
 
 import json
+import math
 import re
 from collections.abc import Iterable
 from datetime import datetime
@@ -192,28 +193,40 @@ def repeated(scores: list[dict[str, Any]], key: str) -> dict[str, Any]:
     `answer_found_any_run` is the share of those questions some run answered (pass@k
     style), `answer_found_every_run` the share every run answered (pass^k with k = the
     runs made). One correct run overstates reliability: Thinkingbox (arXiv 2608.19741)
-    sees the best model fall from 66.5% pass@1 to 47.5% pass^20. Groups with no repeated
-    question are left out.
+    sees the best model fall from 66.5% pass@1 to 47.5% pass^20. Runs per question vary,
+    so `answer_pass_at_k` and `answer_pass_hat_k` estimate both at one `k`, the fewest
+    runs any repeated question has across all groups, with the unbiased estimators
+    1 - C(n-c, k)/C(n, k) and C(c, k)/C(n, k) for c of n runs answered (arXiv
+    2611.19614), so columns compare at the same k. Groups with no repeated question are
+    left out.
     """
     groups: dict[str, dict[str, list[dict[str, Any]]]] = {}
     for s in scores:
         if s["checked"]["answer_found"] is not None:
             groups.setdefault(s[key] or "-", {}).setdefault(
                 textutil.normalise(s["question"]), []).append(s["checked"])
+    repeats = {name: [r for r in questions.values() if len(r) > 1]
+               for name, questions in sorted(groups.items())}
+    repeats = {name: runs for name, runs in repeats.items() if runs}
+    k = min((len(r) for runs in repeats.values() for r in runs), default=0)
     result = {}
-    for name, questions in sorted(groups.items()):
-        runs = [r for r in questions.values() if len(r) > 1]
-        if runs:
-            result[name] = {
-                "questions": len(runs),
-                "runs": sum(map(len, runs)),
-                "answer_found_any_run": _share(
-                    sum(any(c["answer_found"] for c in r) for r in runs), len(runs)),
-                "answer_found_every_run": _share(
-                    sum(all(c["answer_found"] for c in r) for r in runs), len(runs)),
-                "answer_quoted_every_run": _share(
-                    sum(all(c["answer_quoted"] for c in r) for r in runs), len(runs)),
-            }
+    for name, runs in repeats.items():
+        found = [(len(r), sum(bool(c["answer_found"]) for c in r)) for r in runs]
+        result[name] = {
+            "questions": len(runs),
+            "runs": sum(map(len, runs)),
+            "answer_found_any_run": _share(
+                sum(any(c["answer_found"] for c in r) for r in runs), len(runs)),
+            "answer_found_every_run": _share(
+                sum(all(c["answer_found"] for c in r) for r in runs), len(runs)),
+            "answer_quoted_every_run": _share(
+                sum(all(c["answer_quoted"] for c in r) for r in runs), len(runs)),
+            "k": k,
+            "answer_pass_at_k": _mean(
+                [1 - math.comb(n - c, k) / math.comb(n, k) for n, c in found]),
+            "answer_pass_hat_k": _mean(
+                [math.comb(c, k) / math.comb(n, k) for n, c in found]),
+        }
     return result
 
 

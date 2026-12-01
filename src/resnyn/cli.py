@@ -255,7 +255,9 @@ def _eval(run_ids: list[str], tasks_file: str, limit: int, as_json: bool,
     if repeats := result[f"repeated_by_{by}"]:
         print("\n## Repeated questions\n\nQuestions with a reference answer that a "
               f"{by} ran more than once: the share some run answered and the share every "
-              "run answered. A gap between the two is unreliability one run hides.\n")
+              "run answered. A gap between the two is unreliability one run hides. "
+              "answer_pass_at_k and answer_pass_hat_k estimate the same at one k for "
+              "every column, since runs per question differ.\n")
         print(_row(["metric", *repeats]))
         print(_row(["---"] * (len(repeats) + 1)))
         for key in next(iter(repeats.values())):

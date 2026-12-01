@@ -443,9 +443,13 @@ Each phase ends with a working, tested project and a changelog entry.
   `repeated_by_host`. Thinkingbox (arXiv 2608.19741) sees the strongest model fall from
   66.5% pass@1 to 47.5% pass^20, and PhysClosureBench (arXiv 2610.21767) finds every model
   closes far fewer tasks in all three runs than in one, so a mean over single runs
-  overstates reliability. Not done: the unbiased pass^k estimator and its variance for a
-  fixed k below the runs made (arXiv 2611.19614 derives both); runs per question differ, so
-  "every run" is the plain, conservative reading.
+  overstates reliability. Runs per question differ, so "every run" means pass^3 for one
+  question and pass^5 for the next; each column therefore also carries `k`, the fewest runs
+  any repeated question has across all columns, and the unbiased estimators at that k
+  (arXiv 2611.19614): `answer_pass_at_k` = mean of 1 - C(n-c, k)/C(n, k) and
+  `answer_pass_hat_k` = mean of C(c, k)/C(n, k) for c of n runs answered, so hosts are
+  compared at the same k. Not done: the estimators' variance (the same paper derives
+  it); with a handful of questions an error bar would be wider than the gaps it judges.
 - [x] A small offline smoke set in CI using recorded traces (no network, no agent).
   `tests/smoke/` holds one finished run exactly as the MCP tools wrote it (an HTML page, a
   syndicated near-duplicate, host-supplied text, a typography-folded quote, a
