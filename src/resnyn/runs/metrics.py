@@ -13,6 +13,7 @@ Read-only, and like the rest of resnyn it calls no model.
 import json
 import math
 import re
+import statistics
 from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
@@ -197,8 +198,10 @@ def repeated(scores: list[dict[str, Any]], key: str) -> dict[str, Any]:
     so `answer_pass_at_k` and `answer_pass_hat_k` estimate both at one `k`, the fewest
     runs any repeated question has across all groups, with the unbiased estimators
     1 - C(n-c, k)/C(n, k) and C(c, k)/C(n, k) for c of n runs answered (arXiv
-    2611.19614), so columns compare at the same k. Groups with no repeated question are
-    left out.
+    2611.19614), so columns compare at the same k. `answer_pass_at_k_se` and
+    `answer_pass_hat_k_se` are the standard errors of those means over questions (None
+    below two): two columns whose gap is smaller than their errors are not told apart.
+    Groups with no repeated question are left out.
     """
     groups: dict[str, dict[str, list[dict[str, Any]]]] = {}
     for s in scores:
@@ -212,6 +215,8 @@ def repeated(scores: list[dict[str, Any]], key: str) -> dict[str, Any]:
     result = {}
     for name, runs in repeats.items():
         found = [(len(r), sum(bool(c["answer_found"]) for c in r)) for r in runs]
+        pass_at = [1 - math.comb(n - c, k) / math.comb(n, k) for n, c in found]
+        pass_hat = [math.comb(c, k) / math.comb(n, k) for n, c in found]
         result[name] = {
             "questions": len(runs),
             "runs": sum(map(len, runs)),
@@ -222,10 +227,10 @@ def repeated(scores: list[dict[str, Any]], key: str) -> dict[str, Any]:
             "answer_quoted_every_run": _share(
                 sum(all(c["answer_quoted"] for c in r) for r in runs), len(runs)),
             "k": k,
-            "answer_pass_at_k": _mean(
-                [1 - math.comb(n - c, k) / math.comb(n, k) for n, c in found]),
-            "answer_pass_hat_k": _mean(
-                [math.comb(c, k) / math.comb(n, k) for n, c in found]),
+            "answer_pass_at_k": _mean(pass_at),
+            "answer_pass_at_k_se": _standard_error(pass_at),
+            "answer_pass_hat_k": _mean(pass_hat),
+            "answer_pass_hat_k_se": _standard_error(pass_hat),
         }
     return result
 
@@ -250,6 +255,11 @@ def _mean(values: list[Any]) -> float | None:
     """Mean of the values that are present; True counts as 1."""
     known = [float(v) for v in values if v is not None]
     return round(sum(known) / len(known), 3) if known else None
+
+
+def _standard_error(values: list[float]) -> float | None:
+    """Standard error of the mean (sample deviation / sqrt n), or None below two values."""
+    return round(statistics.stdev(values) / math.sqrt(len(values)), 3) if len(values) > 1 else None
 
 
 def _number(value: Any) -> float:

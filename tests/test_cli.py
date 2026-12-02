@@ -314,7 +314,8 @@ def test_eval_says_whether_every_run_of_a_question_found_the_answer(
     assert result["repeated_by_playbook"] == {"compare": {
         "questions": 1, "runs": 3, "answer_found_any_run": 1.0,
         "answer_found_every_run": 0.0, "answer_quoted_every_run": 0.0,
-        "k": 3, "answer_pass_at_k": 1.0, "answer_pass_hat_k": 0.0}}
+        "k": 3, "answer_pass_at_k": 1.0, "answer_pass_at_k_se": None,
+        "answer_pass_hat_k": 0.0, "answer_pass_hat_k_se": None}}
     assert result["repeated_by_host"].keys() == {"-"}
 
     assert cli.main(["eval", "--tasks", str(tasks)]) == 0
@@ -339,6 +340,16 @@ def test_repeated_estimates_pass_at_k_at_one_k_for_every_column():
     assert result["a"]["answer_found_every_run"] == 0.0
     assert (result["a"]["answer_pass_at_k"], result["a"]["answer_pass_hat_k"]) == (1.0, 0.5)
     assert (result["b"]["answer_pass_at_k"], result["b"]["answer_pass_hat_k"]) == (1.0, 0.0)
+    assert result["a"]["answer_pass_hat_k_se"] is None  # one question: no error bar
+
+
+def test_repeated_gives_standard_errors_over_questions():
+    """pass^k per question is 1 and 0, so the mean is 0.5 with error 0.5 (stdev 0.707 / sqrt 2)."""
+    scores = [{"question": q, "playbook": "a", "checked": {"answer_found": f, "answer_quoted": False}}
+              for q, f in (("q1", True), ("q1", True), ("q2", False), ("q2", False))]
+    result = metrics.repeated(scores, "playbook")["a"]
+    assert (result["answer_pass_hat_k"], result["answer_pass_hat_k_se"]) == (0.5, 0.5)
+    assert (result["answer_pass_at_k"], result["answer_pass_at_k_se"]) == (0.5, 0.5)
 
 
 def test_eval_reports_bad_task_files_and_empty_selections(tmp_path, capsys):

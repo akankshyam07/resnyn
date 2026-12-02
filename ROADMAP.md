@@ -448,8 +448,12 @@ Each phase ends with a working, tested project and a changelog entry.
   any repeated question has across all columns, and the unbiased estimators at that k
   (arXiv 2611.19614): `answer_pass_at_k` = mean of 1 - C(n-c, k)/C(n, k) and
   `answer_pass_hat_k` = mean of C(c, k)/C(n, k) for c of n runs answered, so hosts are
-  compared at the same k. Not done: the estimators' variance (the same paper derives
-  it); with a handful of questions an error bar would be wider than the gaps it judges.
+  compared at the same k. Each estimate also carries its standard error over questions
+  (`answer_pass_at_k_se`, `answer_pass_hat_k_se`; none below two questions), the
+  scenario-level spread of the same paper's hierarchy: with a handful of questions the
+  error is often wider than the gap between hosts, and the table now says so instead of
+  leaving the gap to look decisive. Not done: the paper's exact finite-sample variance
+  of each per-question estimator.
 - [x] A small offline smoke set in CI using recorded traces (no network, no agent).
   `tests/smoke/` holds one finished run exactly as the MCP tools wrote it (an HTML page, a
   syndicated near-duplicate, host-supplied text, a typography-folded quote, a

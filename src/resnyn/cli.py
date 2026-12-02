@@ -257,7 +257,8 @@ def _eval(run_ids: list[str], tasks_file: str, limit: int, as_json: bool,
               f"{by} ran more than once: the share some run answered and the share every "
               "run answered. A gap between the two is unreliability one run hides. "
               "answer_pass_at_k and answer_pass_hat_k estimate the same at one k for "
-              "every column, since runs per question differ.\n")
+              "every column, since runs per question differ; the _se rows are their "
+              "standard errors over questions.\n")
         print(_row(["metric", *repeats]))
         print(_row(["---"] * (len(repeats) + 1)))
         for key in next(iter(repeats.values())):
