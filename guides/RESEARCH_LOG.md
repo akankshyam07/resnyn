@@ -34,7 +34,8 @@ the arXiv abstract and HTML pages. Every roadmap item through Phase 6 is ticked.
 - Implication: resnyn's outline, open questions and `check_sufficiency` already form an
   explicit, host-readable record of unresolved requirements; a stalled run shows up as
   trace steps that add no claims or verdicts, countable without a model.
-- Roadmap: no change.
+- Roadmap: Phase 5 gains `longest_stall` in `resnyn eval`'s `checked` group (added the
+  same day).
 
 ### Codex CLI 0.167 to 0.170 (November 2026)
 <https://developers.openai.com/codex/changelog> (read through search snippets and

@@ -417,6 +417,11 @@ Each phase ends with a working, tested project and a changelog entry.
   "can conceal why an agent succeeded" and asks benchmarks to report whether the
   information state supported it; for a harness that stores every quote, that check needs
   no model.
+  `checked` also carries `longest_stall`, the most consecutive traced calls that added no
+  claim and no verdict. PoS (arXiv 2610.01415) names an agent that keeps acting without
+  progress "belief trapping"; resnyn cannot see the host's beliefs, but the stretch shows
+  in the trace. Gathering sources counts towards it too, so it is read as a comparison
+  between runs of one question, not as a threshold.
 - [x] Compare playbooks side by side; a Markdown summary for PRs. `resnyn eval` prints
   Markdown tables of per-playbook means and a per-run table; `--json` for the data.
 - [x] Compare hosts side by side. `resnyn eval --by host` prints one column of means per

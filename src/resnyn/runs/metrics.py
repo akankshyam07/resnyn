@@ -137,6 +137,7 @@ def score(run: Run, task: dict[str, Any] | None = None) -> dict[str, Any]:
             "open_questions": stats["open_questions"],
             "tool_calls": len(entries),
             "tool_seconds": round(sum(_number(e.get("ms")) for e in entries) / 1000, 1),
+            "longest_stall": _longest_stall(entries),
             "wall_clock_seconds": _seconds(manifest.get("created_at"),
                                            manifest.get("finished_at")),
             "gold_sources_stored": _share(sum(1 for g in gold if g & stored_keys), len(gold)),
@@ -267,6 +268,26 @@ def _mean(values: list[Any]) -> float | None:
 def _standard_error(values: list[float]) -> float | None:
     """Standard error of the mean (sample deviation / sqrt n), or None below two values."""
     return round(statistics.stdev(values) / math.sqrt(len(values)), 3) if len(values) > 1 else None
+
+
+# Calls that add evidence to the ledger. A rejected quote raises before the trace is
+# written, so every traced add_claim stored a claim.
+_PROGRESS = frozenset({"add_claim", "record_verdict"})
+
+
+def _longest_stall(entries: list[dict[str, Any]]) -> int:
+    """Most consecutive traced calls that added no claim and no verdict.
+
+    A long stretch is an agent acting without progress ("belief trapping", arXiv
+    2610.01415), countable from the trace without a model. Search, fetch and read calls
+    count towards it, so a stretch also grows while the host gathers sources; compare
+    runs of one question rather than reading it as a threshold.
+    """
+    longest = current = 0
+    for entry in entries:
+        current = 0 if entry["tool"] in _PROGRESS else current + 1
+        longest = max(longest, current)
+    return longest
 
 
 def _number(value: Any) -> float:

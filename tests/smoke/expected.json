@@ -26,6 +26,7 @@
       "open_questions": 1,
       "tool_calls": 17,
       "tool_seconds": 0.0,
+      "longest_stall": 6,
       "wall_clock_seconds": 0.0,
       "gold_sources_stored": 0.667,
       "gold_sources_cited": 0.667,

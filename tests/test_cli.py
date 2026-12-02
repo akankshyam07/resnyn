@@ -588,6 +588,14 @@ def test_gold_sources_do_not_match_a_different_source(gold, stored):
     assert metrics._source_key(gold) != metrics._source_key(stored)
 
 
+def test_longest_stall_counts_calls_between_claims_and_verdicts():
+    tools = ["start_run", "fetch", "fetch", "add_claim", "fetch", "record_verdict",
+             "search_papers", "fetch", "find_passages", "finish_run"]
+    assert metrics._longest_stall([{"tool": t} for t in tools]) == 4
+    assert metrics._longest_stall([{"tool": t} for t in ["fetch"] * 7]) == 7
+    assert metrics._longest_stall([]) == 0
+
+
 def test_gold_doi_matches_the_landing_page_a_fetch_found_it_on():
     docs = [{"url": "https://www.nature.com/articles/s41586-024-07000-1",
              "doi": "10.1038/S41586-024-07000-1"}, {"url": "https://example.com/a"}]
