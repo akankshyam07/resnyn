@@ -2,6 +2,51 @@
 
 Findings from the scheduled research passes that steer resnyn's roadmap. Newest first.
 
+## 2026-12-02
+
+Five searches (deep-research citation benchmarks, long-form factuality, MCP specification
+releases, context management for long agent runs, Codex CLI MCP changes). The citation and
+factuality hits (2512.17776, 2605.06635, 2603.05912, 2604.03173, 2604.03141, 2510.12839,
+2508.15804) were already logged; VeriFact (2505.09701) predates the six-month window. No
+MCP release after 2026-07-28 was found. The arXiv API answered 403; abstracts were read from
+the arXiv abstract and HTML pages. Every roadmap item through Phase 6 is ticked.
+
+### CliffCompaction: Cost-Efficient Compaction for Long-Horizon Coding Agents
+<https://arxiv.org/abs/2609.26779> (2026-09-22; abstract and section 2 of the HTML read)
+
+- Finding: compaction that only truncates or drops, never rephrases: tool results over 500
+  characters are dropped, tool calls kept as signatures (name, path, key arguments) so the
+  agent can re-issue them; up to 50% lower cost at equal or better Terminal-Bench scores.
+- Implication: a host compacting this way keeps resnyn's short results (ids, previews,
+  verdicts) and drops long ones, so every long result must be cheap to re-issue from its
+  arguments. It already is: `find_passages`, `get_section_evidence` and `get_run` are
+  read-only and rebuild the same answer from the run directory.
+- Roadmap: no change. Unverified: the later sections (a microcompaction baseline with
+  token thresholds) were read only in summary.
+
+### Beyond Memory: Harnessing Long-Horizon Agents with Explicit Belief States
+<https://arxiv.org/abs/2610.01415> (2026-10-01; abstract read)
+
+- Finding: PoS keeps an explicit belief state (world-state estimate plus unresolved
+  requirements) and detects "belief trapping", acting without progress, then applies a
+  recovery matched to the pattern; best on four benchmarks with three backbones (no
+  numbers in the abstract).
+- Implication: resnyn's outline, open questions and `check_sufficiency` already form an
+  explicit, host-readable record of unresolved requirements; a stalled run shows up as
+  trace steps that add no claims or verdicts, countable without a model.
+- Roadmap: no change.
+
+### Codex CLI 0.167 to 0.170 (November 2026)
+<https://developers.openai.com/codex/changelog> (read through search snippets and
+third-party release aggregators only; unverified)
+
+- Finding: 0.169 stops the terminal waiting on MCP servers a shared app server did not
+  report; a changelog entry (date not confirmed) removes the deprecated `codex mcp-server`
+  entry point.
+- Implication: `resnyn bench` starts Codex with `codex exec`, and neither the runner nor
+  `skills/codex-AGENTS.md` uses `codex mcp-server`, so nothing breaks.
+- Roadmap: no change.
+
 ## 2026-12-01 (second pass)
 
 Two searches (deep-research benchmarks, MCP specification releases). Of the benchmark hits
