@@ -597,6 +597,26 @@ def test_gold_doi_matches_the_landing_page_a_fetch_found_it_on():
     assert len(keys) == 3
 
 
+def test_a_gold_source_listed_as_alternatives_counts_once_when_any_is_read(finished_run,
+                                                                           tmp_path):
+    """A preprint and its published version are one work; reading either recalls it."""
+    tasks = tmp_path / "tasks.jsonl"
+    tasks.write_text(json.dumps({"question": "PGVECTOR or pinecone?", "gold_sources": [
+        ["https://doi.org/10.1000/published", "https://example.com/a"],
+        ["https://example.com/zzz", "arXiv:2605.21482"]]}) + "\n")
+    (task,) = metrics.load_tasks(tasks)
+    checked = metrics.score(finished_run, task)["checked"]
+    assert (checked["gold_sources_stored"], checked["gold_sources_cited"]) == (0.5, 0.5)
+
+
+@pytest.mark.parametrize("gold", ["https://example.com/a", [[]], [["x", 3]], [{"url": "x"}]])
+def test_malformed_gold_sources_are_rejected(gold, tmp_path):
+    tasks = tmp_path / "tasks.jsonl"
+    tasks.write_text(json.dumps({"question": "q", "gold_sources": gold}) + "\n")
+    with pytest.raises(store.RunError, match="gold_sources"):
+        metrics.load_tasks(tasks)
+
+
 def test_any_unsupported_averages_to_the_share_of_runs_with_a_refuted_claim():
     """Its mean over runs is report-level, not claim-level; runs without claims are left out."""
     scores = [{"checked": {}, "self_reported": {"any_unsupported": v}}

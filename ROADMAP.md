@@ -399,8 +399,12 @@ Each phase ends with a working, tested project and a changelog entry.
   `bepress_citation_doi`, the tags Google Scholar indexing asks publishers for) on the
   document, and eval matches it alongside the URL. This also separates articles whose
   landing URL is the same once resnyn drops the query string (PLOS serves every article
-  at `/article?id=<doi>`). Text the host stores with `add_source` carries no DOI. Not yet
-  done: a task cannot list alternative gold passages.
+  at `/article?id=<doi>`). Text the host stores with `add_source` carries no DOI. A gold
+  source may also be a list of alternative addresses of one work (a preprint and its
+  published version, whose DOIs differ and which no identifier ties together), any of
+  which counts once: CiteCheck's unit is the work, and without alternatives an agent
+  that read the journal version of an arXiv gold paper scored zero recall for it. Not
+  done: alternative gold passages within a source.
   `self_reported` also carries `any_unsupported` per run, so its mean is the share of
   reports with at least one claim the host judged unsupported: arXiv 2611.04375 finds
   1-2% of claims refuted but 37-41% of LLM-written memos holding at least one, a gap a

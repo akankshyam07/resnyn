@@ -187,6 +187,12 @@ stored beside the name: a label for `resnyn eval --by host`, never a model resny
 To compare two hosts, run the same task set once per host and then `resnyn eval --tasks
 tasks.jsonl --by host`; the output says how many questions every host has a run for, and
 when only some are shared it repeats the tables over those questions alone.
+
+A task set is JSONL, one task per line: `question`, optional `id`, `reference_answer` and
+`gold_sources` (URLs, DOIs or arXiv ids). A gold source can be a list of alternative
+addresses of one work, such as `["arXiv:2605.21482", "10.1000/journal.123"]` for a
+preprint and its published version; reading any one of them recalls it.
+
 `bench --repeat N` runs the task set N times; for every question run more than once
 with a reference answer, `eval` then gives the share some run answered and the share every
 run answered, since one correct run overstates how reliably a host gets it right.

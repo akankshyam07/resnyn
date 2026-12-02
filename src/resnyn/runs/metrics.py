@@ -30,7 +30,9 @@ def load_tasks(path: Path) -> list[dict[str, Any]]:
     """Read a task set: one JSON object per line.
 
     `question` is required. `id` defaults to t<line number>; `reference_answer` (a short
-    string) and `gold_sources` (a list of URLs, DOIs or arXiv ids) are optional.
+    string) and `gold_sources` (a list of URLs, DOIs or arXiv ids) are optional. A gold
+    source may itself be a list: alternative addresses of one work (a preprint and its
+    published version), any one of which counts.
     """
     tasks = []
     for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -42,8 +44,12 @@ def load_tasks(path: Path) -> list[dict[str, Any]]:
             raise RunError(f"{path}:{n}: not valid JSON ({exc})") from exc
         if not isinstance(task, dict) or not str(task.get("question") or "").strip():
             raise RunError(f"{path}:{n}: a task needs a non-empty \"question\"")
-        if not isinstance(task.get("gold_sources") or [], list):
-            raise RunError(f"{path}:{n}: \"gold_sources\" must be a list of URLs, DOIs or arXiv ids")
+        gold = task.get("gold_sources") or []
+        if not isinstance(gold, list) or not all(
+                isinstance(g, str) or isinstance(g, list) and g
+                and all(isinstance(a, str) for a in g) for g in gold):
+            raise RunError(f"{path}:{n}: \"gold_sources\" must be a list of URLs, DOIs or "
+                           "arXiv ids, or of non-empty lists of alternatives")
         tasks.append({**task, "id": str(task.get("id") or f"t{n}")})
     return tasks
 
@@ -92,7 +98,11 @@ def score(run: Run, task: dict[str, Any] | None = None) -> dict[str, Any]:
         prose = " ".join([rendered["summary"], *(s["body"] for s in rendered["sections"])])
     uncited = None if statements is None else sum(1 for s in statements if not s["claims"])
 
-    gold = {_source_key(str(u)) for u in task.get("gold_sources") or []}
+    # One set of keys per gold work; duplicates (the same work listed twice) count once.
+    gold = list({frozenset(_source_key(str(a)) for a in (g if isinstance(g, list) else [g]))
+                 for g in task.get("gold_sources") or []})
+    stored_keys = _document_keys(documents)
+    cited_keys = _document_keys(d for d in documents if d["id"] in cited)
     reference = textutil.normalise(str(task.get("reference_answer") or ""))
     return {
         "run_id": run.id,
@@ -129,11 +139,8 @@ def score(run: Run, task: dict[str, Any] | None = None) -> dict[str, Any]:
             "tool_seconds": round(sum(_number(e.get("ms")) for e in entries) / 1000, 1),
             "wall_clock_seconds": _seconds(manifest.get("created_at"),
                                            manifest.get("finished_at")),
-            "gold_sources_stored": _share(
-                len(gold & _document_keys(documents)), len(gold)),
-            "gold_sources_cited": _share(
-                len(gold & _document_keys(d for d in documents if d["id"] in cited)),
-                len(gold)),
+            "gold_sources_stored": _share(sum(1 for g in gold if g & stored_keys), len(gold)),
+            "gold_sources_cited": _share(sum(1 for g in gold if g & cited_keys), len(gold)),
             # ponytail: containment after folding fits short reference answers (a name, a
             # number). Grading a long answer takes judgement, which is the host's job.
             "answer_found": (reference in textutil.normalise(prose)
