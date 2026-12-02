@@ -2,6 +2,25 @@
 
 Findings from the scheduled research passes that steer resnyn's roadmap. Newest first.
 
+## 2026-12-01 (second pass)
+
+Two searches (deep-research benchmarks, MCP specification releases). Of the benchmark hits
+only DRBench was not yet logged; the rest (2510.02190, 2602.11685, 2605.21482, 2601.20975)
+were. The MCP roadmap still targets 2027-03-30 for the next specification release, so
+2026-07-28 stays the latest. The arXiv API answered 403; the abstract was read from the
+arXiv abstract page instead.
+
+### DRBench: A Realistic Benchmark for Enterprise Deep Research
+<https://arxiv.org/abs/2510.00172> (2025-09-30, older than the six-month window; abstract read)
+
+- Finding: 100 tasks across 10 enterprise domains whose supporting facts sit partly on the
+  public web and partly in a private knowledge base (files, email, chat); agents are scored
+  on insight recall, factual accuracy and report structure.
+- Implication: a run that mixes `add_files` documents with fetched pages already records
+  which claims rest on local sources; an eval split by source kind is a count over the
+  ledger, no model.
+- Roadmap: no change; noted as a possible task set alongside the benchmark open question.
+
 ## 2026-12-01
 
 Three searches (deep-research citation verification, MCP specification releases, pass^k
