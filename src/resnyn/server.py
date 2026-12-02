@@ -524,26 +524,32 @@ def add_files(run_id: str, path: str) -> AddFilesResult:
 
 @mcp.tool()
 def find_passages(
-    run_id: str, query: str, doc_ids: list[str] | None = None, limit: int = 8
+    run_id: str, query: str, doc_ids: list[str] | None = None, limit: int = 8,
+    exact: bool = False,
 ) -> list[PassageHit]:
     """
-    Find the passages in stored sources that best match a query (BM25 keyword ranking).
+    Find the passages in stored sources that best match a query (BM25 keyword ranking),
+    or, with exact=true, every passage containing the query as a literal phrase.
 
     Args:
         run_id:  From start_run.
         query:   What you're looking for; use the words the source would use.
         doc_ids: Restrict to these documents (default: all in the run).
         limit:   Max passages (1-50).
+        exact:   Match the query as a phrase (case, quotes, dashes and whitespace folded,
+                 as add_claim does), in document order. Use it for numbers, names and
+                 version strings that keyword ranking blurs, e.g. "4 ms at 95%".
 
     Returns:
-        [{"id": "d2:p7", "doc_id", "start", "end", "score", "text"}]. Copy quotes for
-        add_claim verbatim from "text".
+        [{"id": "d2:p7", "doc_id", "start", "end", "score", "text"}]; with exact, score is
+        the number of occurrences. Copy quotes for add_claim verbatim from "text".
     """
     def action(run: Run) -> list[dict[str, Any]]:
-        hits = run.find_passages(query, doc_ids, limit)
+        hits = run.find_passages(query, doc_ids, limit, exact)
         return [{**h, "text": wrap_untrusted(h["text"], h["id"])} for h in hits]
 
-    return _traced(run_id, "find_passages", {"query": query, "doc_ids": doc_ids}, action)
+    return _traced(
+        run_id, "find_passages", {"query": query, "doc_ids": doc_ids, "exact": exact}, action)
 
 
 @mcp.tool()

@@ -39,7 +39,8 @@ that are missing.
 ## Rules that hold for every playbook
 
 - Store before you cite. Put every source in the run with `fetch`, `add_source` or
-  `add_files`, then read it through `find_passages`.
+  `add_files`, then read it through `find_passages` (`exact=true` to find a specific
+  number or name as a literal phrase).
 - Copy quotes verbatim from passage text. `add_claim` rejects any quote it cannot find
   in the stored source; fix the quote or drop the claim, never paraphrase to get past it.
 - One atomic fact per claim, then `record_verdict` on each. Judge strictly: would the

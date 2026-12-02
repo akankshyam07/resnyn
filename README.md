@@ -80,7 +80,7 @@ Your agent drives a **run**; resnyn stores everything about it and checks the ev
 | `fetch` | downloads a page or PDF (SSRF-checked on every redirect) and stores its full text; reuses the local fetch cache unless `refresh=true` |
 | `add_source` | stores text the agent fetched itself |
 | `add_files` | stores a local file, or a folder of them (text, Markdown, HTML, PDF) |
-| `find_passages` | BM25 search over stored passages; returns exact spans with offsets |
+| `find_passages` | BM25 search over stored passages, or `exact=true` for a literal phrase; returns exact spans with offsets |
 | `add_claim` | one atomic claim + verbatim quotes; **rejected if a quote isn't in the source** |
 | `record_verdict` | the agent's judgement: supported / partial / unsupported |
 | `add_open_question` | gaps that couldn't be closed, instead of guesses |

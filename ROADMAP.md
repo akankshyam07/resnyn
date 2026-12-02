@@ -231,6 +231,12 @@ Each phase ends with a working, tested project and a changelog entry.
   `runs/results.py`; FastMCP derives each tool's schema from its return annotation, and
   the client tests validate every result against it. Tools that return a list are wrapped
   as `{"result": [...]}` in `structuredContent`, since MCP requires an object there.
+- [x] Exact-phrase lookup: `find_passages(..., exact=true)` returns every passage that
+  contains the query as a phrase, folded the way `add_claim` folds quotes, in document
+  order. BM25 tokenises to `[a-z0-9]+` and ignores word order, so "4 ms at 95%" and
+  "95 ms" rank alike; lossless literal recall beats lossy recall for exact details
+  (GrepMem, <https://arxiv.org/abs/2611.25123>). A literal phrase rather than a regex,
+  since Python's `re` has no timeout and a host pattern could backtrack without end.
 
 ### Phase 3: Playbooks and host integration *(done)*
 - [x] Playbooks as MCP prompts: `iterative` (today's loop, rewritten as instructions),

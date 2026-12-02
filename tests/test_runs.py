@@ -446,6 +446,16 @@ async def test_full_run_through_mcp_client(runs_dir):
             "run_id": run_id, "query": "HNSW recall"})
         assert hits[0]["doc_id"] == "d1"
 
+        # Exact mode matches the phrase, folded like add_claim quotes; BM25 word order is lost.
+        phrase = await call(client, "find_passages", {
+            "run_id": run_id, "query": "4  MS at 95%", "exact": True})
+        assert [h["score"] for h in phrase] == [1.0] and "4 ms at 95%" in phrase[0]["text"]
+        assert await call(client, "find_passages", {
+            "run_id": run_id, "query": "95 ms", "exact": True}) == []
+        with pytest.raises(ToolError, match="must not be empty"):
+            await client.call_tool("find_passages", {
+                "run_id": run_id, "query": "  ", "exact": True})
+
         with pytest.raises(ToolError, match="not found"):
             await client.call_tool("add_claim", {
                 "run_id": run_id, "claim": "x",

@@ -2,6 +2,42 @@
 
 Findings from the scheduled research passes that steer resnyn's roadmap. Newest first.
 
+## 2026-12-02 (second pass)
+
+Five searches (deep-research citation benchmarks, BrowseComp-Plus and Mind2Web 2
+successors, MCP specification releases, context management for long agent runs,
+long-form factuality). The benchmark and factuality hits (2605.06635, 2603.05912,
+2512.17776, 2508.15804, 2608.05179, 2605.21482, 2604.03141, 2510.12839) were already
+logged. No MCP release after 2026-07-28 was found. Two November papers on context
+management were new.
+
+### Forget Freely, Grep Later: Lossless, Index-Free Memory for Long-Horizon LLM Agents
+<https://arxiv.org/abs/2611.25123> (2026-11-18; abstract and the first part of the HTML read)
+
+- Finding: GrepMem keeps an append-only plain-text log of the agent's history and a
+  case-insensitive regex tool (`grep_history`) for recall, with no embeddings or index;
+  95-97% on ContextBench against at most 21% for lossy baselines, and 8.8 points over
+  SUPO's summarisation on BCP-Multi.
+- Implication: resnyn already stores every source in full; what it lacked was literal
+  recall over that text. `find_passages` ranks with BM25 over `[a-z0-9]+` tokens, which
+  blurs numbers and word order. An exact-phrase mode gives the host lossless lookup
+  of a specific figure or name without a model.
+- Roadmap: Phase 2 gains exact-phrase `find_passages` (added the same day). Unverified:
+  the tool's output format (context lines, per-line clipping, pagination limits) comes
+  from the part of the HTML that was only read in summary.
+
+### CarryOn: Learning What to Keep in Context for Long-Horizon LLM Agents
+<https://arxiv.org/abs/2611.17808> (2026-11-13; abstract read)
+
+- Finding: an external context manager keeps compact execution state plus fine-grained,
+  source-linked evidence, chosen by a learned selector with no extra LLM calls; 75.7%
+  macro task success on AppWorld, OfficeBench and Tau2 Telecom, 6.7 points over the best
+  baseline, and the best normalised cost per success.
+- Implication: this matches resnyn's split between compact run state (`get_run`) and
+  evidence fetched per section by id (`get_section_evidence`). A learned selector is a
+  model, so it stays out of resnyn.
+- Roadmap: no change.
+
 ## 2026-12-02
 
 Five searches (deep-research citation benchmarks, long-form factuality, MCP specification

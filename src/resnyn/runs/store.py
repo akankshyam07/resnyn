@@ -351,9 +351,14 @@ class Run:
         raise RunError(f"unknown passage_id {passage_id!r}")
 
     def find_passages(
-        self, query: str, doc_ids: list[str] | None = None, limit: int = 8
+        self, query: str, doc_ids: list[str] | None = None, limit: int = 8, exact: bool = False
     ) -> list[dict[str, Any]]:
-        """Rank stored passages against `query` with BM25 and return the best `limit`."""
+        """Rank stored passages against `query` with BM25 and return the best `limit`.
+
+        With `exact`, return instead the passages that contain `query` as a phrase (folded
+        the way add_claim folds quotes), in document order, scored by occurrence count. A
+        phrase that straddles two passages is not found.
+        """
         wanted = set(doc_ids) if doc_ids else None
         if wanted:
             for doc_id in wanted:
@@ -367,7 +372,15 @@ class Run:
             if p["doc_id"] not in texts_by_doc:
                 texts_by_doc[p["doc_id"]] = self.document_text(p["doc_id"])
             bodies.append(texts_by_doc[p["doc_id"]][p["start"]:p["end"]])
-        ranked = textutil.bm25_rank(query, bodies)[: max(1, min(limit, 50))]
+        if exact:
+            phrase = textutil.normalise(query)
+            if not phrase:
+                raise RunError("query must not be empty")
+            counts = ((i, textutil.normalise(body).count(phrase)) for i, body in enumerate(bodies))
+            ranked = [(i, float(n)) for i, n in counts if n]
+        else:
+            ranked = textutil.bm25_rank(query, bodies)
+        ranked = ranked[: max(1, min(limit, 50))]
         return [
             {**passages[i], "score": round(score, 3), "text": bodies[i]} for i, score in ranked
         ]
