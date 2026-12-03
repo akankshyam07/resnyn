@@ -437,6 +437,12 @@ Each phase ends with a working, tested project and a changelog entry.
   None when the question itself names the answer, and blind to the host's own web
   searches, which never reach resnyn: a False says no such query was seen, not that none
   was made.
+  `checked` also carries `contradictions_both_cited`: of the `contradicts` links the host
+  recorded, among those the report cites at least one side of, the share it cites both
+  sides of. A report that cites one side of a conflict its own ledger holds hides that
+  conflict; contradiction transparency is one of the four measures of the Auditable
+  Autonomous Research standard (arXiv 2602.13855). None for an unfinished run or when the
+  report cites neither side of any link.
 - [x] Compare playbooks side by side; a Markdown summary for PRs. `resnyn eval` prints
   Markdown tables of per-playbook means and a per-run table; `--json` for the data.
 - [x] Compare hosts side by side. `resnyn eval --by host` prints one column of means per

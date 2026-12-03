@@ -32,7 +32,8 @@
       "gold_sources_cited": 0.667,
       "answer_found": true,
       "answer_quoted": true,
-      "answer_queried_first": null
+      "answer_queried_first": null,
+      "contradictions_both_cited": 1.0
     },
     "self_reported": {
       "supported": 0.5,

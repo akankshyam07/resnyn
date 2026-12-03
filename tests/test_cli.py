@@ -226,6 +226,20 @@ def test_eval_flags_a_query_that_named_the_answer_before_any_source_held_it(tmp_
     assert metrics.score(run)["checked"]["answer_queried_first"] is None
 
 
+def test_eval_counts_contradictions_the_report_cites_both_sides_of(finished_run):
+    claims = [{"id": "c1", "contradicts": []}, {"id": "c2", "contradicts": ["c1"]},
+              {"id": "c3", "contradicts": ["c1"]}, {"id": "c4", "contradicts": []}]
+
+    def cites(*ids):
+        return {"cited_claims": [{"id": i} for i in ids]}
+
+    assert metrics._both_sides_cited(claims, cites("c1", "c2")) == 0.5  # c1-c3 one-sided
+    assert metrics._both_sides_cited(claims, cites("c1", "c2", "c3")) == 1.0
+    assert metrics._both_sides_cited(claims, cites("c4")) is None  # no conflict in view
+    assert metrics._both_sides_cited(claims, None) is None  # not finished
+    assert metrics.score(finished_run)["checked"]["contradictions_both_cited"] is None
+
+
 def test_eval_counts_headings_the_profile_expects_but_the_report_lacks(capsys):
     store._open_runs.clear()
     run = store.Run.create("pgvector or Pinecone?", "compare", profile="comparison")

@@ -31,8 +31,9 @@ Three abstracts were new.
 - Implication: resnyn's ledger is such a graph, and `finish_run(dry_run=true)` validates
   during synthesis. Contradiction transparency (does the report cite both sides of a
   recorded `contradicts` link?) could be counted from the ledger.
-- Roadmap: no change yet. Unverified: the abstract does not define the four measures; the
-  body was not read.
+- Roadmap: Phase 5 gains `contradictions_both_cited` in `resnyn eval`'s `checked` group
+  (added later the same day), resnyn's own reading of contradiction transparency.
+  Unverified: the abstract does not define the four measures; the body was not read.
 
 ### LEDGER: Auditable Agent Memory Under Change
 <https://arxiv.org/abs/2611.20927> (2026-11-16; abstract and section III of the HTML read)
