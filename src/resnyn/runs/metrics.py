@@ -152,6 +152,7 @@ def score(run: Run, task: dict[str, Any] | None = None) -> dict[str, Any]:
             "answer_quoted": (any(reference in textutil.normalise(e["quote"])
                                   for c in rendered["cited_claims"] for e in c["evidence"])
                               if reference and rendered else None),
+            "answer_queried_first": _answer_queried_first(run, entries, reference),
         },
         "self_reported": {
             **{v: _share(stats[f"claims_{v}"], len(claims)) for v in VERDICTS},
@@ -288,6 +289,41 @@ def _longest_stall(entries: list[dict[str, Any]]) -> int:
         current = 0 if entry["tool"] in _PROGRESS else current + 1
         longest = max(longest, current)
     return longest
+
+
+_DOC_ID = re.compile(r'"d(\d+)"')
+
+
+def _answer_queried_first(run: Run, entries: list[dict[str, Any]], reference: str) -> bool | None:
+    """Whether a traced query named the answer before any stored document contained it.
+
+    Search agents often verify an answer they already guessed rather than find it
+    (LiveBrowseComp, arXiv 2605.28721: over half of their queries come from internal
+    hypotheses). A query carrying the answer while no stored text yet holds it is that
+    guess, seen without a model. None without a reference answer, or when the question
+    itself contains it. Only queries resnyn sees count (find_passages, search_past_runs,
+    search_past_sources); the host's own web searches never reach the trace.
+    """
+    if not reference or reference in textutil.normalise(run.manifest["question"]):
+        return None
+    holding = set()
+    for doc in run.ledger["documents"]:
+        try:
+            if reference in textutil.normalise(run.document_text(doc["id"])):
+                holding.add(int(doc["id"][1:]))
+        except (RunError, OSError, ValueError):
+            continue
+    # Ids are handed out in order, so a result naming dN means d1..dN were stored by then.
+    # ponytail: an add_files result lists at most 20 handles; a later result naming a
+    # higher id catches up.
+    stored = 0
+    for entry in entries:
+        stored = max([stored, *map(int, _DOC_ID.findall(json.dumps(entry.get("result"))))])
+        query = (entry.get("args") or {}).get("query")
+        if (isinstance(query, str) and reference in textutil.normalise(query)
+                and not any(n <= stored for n in holding)):
+            return True
+    return False
 
 
 def _number(value: Any) -> float:

@@ -2,6 +2,49 @@
 
 Findings from the scheduled research passes that steer resnyn's roadmap. Newest first.
 
+## 2026-12-03
+
+Five searches (deep-research citation verification, MCP specification releases, long-form
+factuality, evidence ledgers and provenance in deep research, BrowseComp-Plus successors).
+The citation and factuality hits (2605.06635, 2603.05912, 2512.17776, 2508.15804) were
+already logged; 2026-07-28 is still the latest MCP release (the draft changelog now marks
+the `includeContext` values deprecated, which resnyn does not use, since it never samples).
+Three abstracts were new.
+
+### LiveBrowseComp: Are Search Agents Searching, or Just Verifying What They Already Know?
+<https://arxiv.org/abs/2605.28721> (2026-05-27; abstract read)
+
+- Finding: agents answer up to 44.5% of BrowseComp with no tools, generate over half their
+  queries from internal hypotheses, and do worse than closed-book when supporting evidence
+  is removed; a 335-question set on facts from the prior 90 days drops scores 25-40 points.
+- Implication: a query that names the answer before any stored source holds it is a guess
+  being verified, visible in the trace without a model.
+- Roadmap: Phase 5 gains `answer_queried_first` in `resnyn eval`'s `checked` group (added
+  the same day). Only queries resnyn traces count; the host's own web searches are unseen.
+
+### From Fluent to Verifiable: Claim-Level Auditability for Deep Research Agents
+<https://arxiv.org/abs/2602.13855> (2026-02-14, older than the six-month window; abstract read)
+
+- Finding: a perspective paper proposing the Auditable Autonomous Research standard with
+  four measures (provenance coverage, provenance soundness, contradiction transparency,
+  audit effort) and provenance graphs validated during synthesis, not after.
+- Implication: resnyn's ledger is such a graph, and `finish_run(dry_run=true)` validates
+  during synthesis. Contradiction transparency (does the report cite both sides of a
+  recorded `contradicts` link?) could be counted from the ledger.
+- Roadmap: no change yet. Unverified: the abstract does not define the four measures; the
+  body was not read.
+
+### LEDGER: Auditable Agent Memory Under Change
+<https://arxiv.org/abs/2611.20927> (2026-11-16; abstract and section III of the HTML read)
+
+- Finding: a memory layer where rules, not the model, decide the current value; each fact
+  keeps its source and a validity interval, deletions leave tombstones. On a synthetic
+  coding workload it answers 91.1% on held-out seeds against 83.3% for full replay.
+- Implication: resnyn's past-run corpus has no notion of a superseded claim; a later run
+  contradicting an earlier one is not marked in `search_past_runs` results.
+- Roadmap: no change; noted for Phase 6. Unverified: token and forbidden-value figures came
+  from a summary of the truncated HTML.
+
 ## 2026-12-02 (second pass)
 
 Five searches (deep-research citation benchmarks, BrowseComp-Plus and Mind2Web 2

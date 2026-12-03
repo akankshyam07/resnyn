@@ -428,6 +428,15 @@ Each phase ends with a working, tested project and a changelog entry.
   progress "belief trapping"; resnyn cannot see the host's beliefs, but the stretch shows
   in the trace. Gathering sources counts towards it too, so it is read as a comparison
   between runs of one question, not as a threshold.
+  `checked` also carries `answer_queried_first`: a traced query (`find_passages`,
+  `search_past_runs`, `search_past_sources`) contained the reference answer before any
+  stored document did. LiveBrowseComp (arXiv 2605.28721) finds search agents answer up to
+  44.5% of BrowseComp without tools and draw over half their queries from hypotheses they
+  already hold, so they verify a guess rather than find the answer; a query naming the
+  answer ahead of every source that holds it is that guess, read from the trace. It is
+  None when the question itself names the answer, and blind to the host's own web
+  searches, which never reach resnyn: a False says no such query was seen, not that none
+  was made.
 - [x] Compare playbooks side by side; a Markdown summary for PRs. `resnyn eval` prints
   Markdown tables of per-playbook means and a per-run table; `--json` for the data.
 - [x] Compare hosts side by side. `resnyn eval --by host` prints one column of means per

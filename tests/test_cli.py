@@ -207,6 +207,25 @@ def test_eval_finds_the_answer_in_a_cited_quote(finished_run):
     assert metrics.score(finished_run)["checked"]["answer_quoted"] is None
 
 
+def test_eval_flags_a_query_that_named_the_answer_before_any_source_held_it(tmp_path):
+    store._open_runs.clear()
+    run = store.Run.create("Which index answers fastest?", "compare", [])
+    run.add_document("https://example.com/b", "Pinecone notes", DOC_B, origin="fetch")
+    run.trace("fetch", {"url": "https://example.com/b"}, {"doc_id": "d1"}, 0.0)
+    run.trace("find_passages", {"query": "hnsw latency", "doc_ids": None}, [], 0.0)
+    a = run.add_document("https://example.com/a", "Pgvector notes", DOC_A, origin="fetch")
+    run.trace("fetch", {"url": "https://example.com/a"}, {"doc_id": a["id"]}, 0.0)
+    assert metrics.score(run, {"reference_answer": "HNSW"})["checked"][
+        "answer_queried_first"] is True
+    # Asked for again only once d2, which holds it, was stored: a check, not a guess.
+    run.trace("find_passages", {"query": "ivfflat build", "doc_ids": None}, [], 0.0)
+    assert metrics.score(run, {"reference_answer": "IVFFlat"})["checked"][
+        "answer_queried_first"] is False
+    assert metrics.score(run, {"reference_answer": "index"})["checked"][
+        "answer_queried_first"] is None  # the question already names it
+    assert metrics.score(run)["checked"]["answer_queried_first"] is None
+
+
 def test_eval_counts_headings_the_profile_expects_but_the_report_lacks(capsys):
     store._open_runs.clear()
     run = store.Run.create("pgvector or Pinecone?", "compare", profile="comparison")

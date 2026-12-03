@@ -31,7 +31,8 @@
       "gold_sources_stored": 0.667,
       "gold_sources_cited": 0.667,
       "answer_found": true,
-      "answer_quoted": true
+      "answer_quoted": true,
+      "answer_queried_first": null
     },
     "self_reported": {
       "supported": 0.5,
