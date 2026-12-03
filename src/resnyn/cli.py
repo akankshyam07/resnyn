@@ -258,7 +258,9 @@ def _eval(run_ids: list[str], tasks_file: str, limit: int, as_json: bool,
               "run answered. A gap between the two is unreliability one run hides. "
               "answer_pass_at_k and answer_pass_hat_k estimate the same at one k for "
               "every column, since runs per question differ; the _se rows are their "
-              "standard errors over questions.\n")
+              "standard errors over questions. cited_source_overlap is the mean "
+              "pairwise Jaccard of the runs' cited sources: low means each run rests on "
+              "different evidence.\n")
         print(_row(["metric", *repeats]))
         print(_row(["---"] * (len(repeats) + 1)))
         for key in next(iter(repeats.values())):

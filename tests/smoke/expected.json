@@ -6,6 +6,11 @@
     "playbook": "compare",
     "host": "mcp",
     "status": "finished",
+    "cited_sources": [
+      "bench.example/pgvector-index-latency",
+      "forum.example/t/ivfflat-beat-hnsw-for-us",
+      "mirror.example/feeds/pgvector-index-latency.txt"
+    ],
     "checked": {
       "claims": 4,
       "quotes": 6,

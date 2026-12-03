@@ -484,6 +484,12 @@ Each phase ends with a working, tested project and a changelog entry.
   error is often wider than the gap between hosts, and the table now says so instead of
   leaving the gap to look decisive. Not done: the paper's exact finite-sample variance
   of each per-question estimator.
+  Each column also carries `cited_source_overlap`: per question, the mean pairwise
+  Jaccard of the runs' cited sources (matched by the same keys as gold sources), averaged
+  over questions. One deep research system prompted ten times with the same question
+  shares under 2% of its citations between runs (arXiv 2610.26421), so the same answer can
+  rest on different evidence each time, which answer agreement alone hides. Pairs where
+  neither run cites anything are left out. Each run's score lists its `cited_sources`.
 - [x] A small offline smoke set in CI using recorded traces (no network, no agent).
   `tests/smoke/` holds one finished run exactly as the MCP tools wrote it (an HTML page, a
   syndicated near-duplicate, host-supplied text, a typography-folded quote, a

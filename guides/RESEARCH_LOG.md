@@ -2,6 +2,56 @@
 
 Findings from the scheduled research passes that steer resnyn's roadmap. Newest first.
 
+## 2026-12-03 (second pass)
+
+Two searches (citation verification in deep research, context management for long-horizon
+agents). Four abstracts were new; full texts were not read.
+
+### Self-Consistency of Entity Sets and Citations in a Deep Research System under Repeated Prompting
+<https://arxiv.org/abs/2610.26421> (2026-10-19; abstract read)
+
+- Finding: ten runs of one open-ended prompt through a commercial deep research system give
+  a median pairwise entity Jaccard of 0.12 and a citation Jaccard below 0.02; discovery
+  curves do not saturate.
+- Implication: repeated runs of a question can agree on the answer while citing disjoint
+  evidence; the cited-source sets in the ledgers show this with set arithmetic alone.
+- Roadmap: Phase 5 gains `cited_source_overlap` in `resnyn eval`'s repeated-question table
+  (added the same day). Unverified: one system, one prompt; the paper's entity schema is
+  not reproduced.
+
+### Quantifying Claim Smoothing by LLM Research Agents
+<https://arxiv.org/abs/2610.35793> (2026-10-26; abstract read)
+
+- Finding: reports collapse diverse or conflicting sources into one narrative and state
+  conclusions more decisively than their citations support; SmoothScore clusters retrieved
+  evidence by aspect and scores each conclusive claim against it, across 7 systems and 4
+  datasets. The abstract gives no numbers.
+- Implication: a ledger could flag a claim whose every supporting quote hedges ("may",
+  "suggests") while the claim does not, but that is a lexical proxy for a judgement;
+  `contradictions_both_cited` already covers the conflicting-sources half.
+- Roadmap: no change. Unverified: whether the paper measures hedge loss at all.
+
+### DRBench Pro: A Knowledge-Centric Benchmark for Professional Deep Research Agents
+<https://arxiv.org/abs/2611.34852> (2026-11-25; abstract read)
+
+- Finding: 144 cases across 24 domains with 44,102 rubrics built from Wikipedia knowledge
+  trees; coverage is breadth across directions and depth along knowledge chains, combined
+  by geometric mean. The best of 16 agents reaches 57.04%.
+- Implication: rubric grading needs a judge, so it stays with the host; resnyn's task set
+  could carry rubric items the way it carries gold sources if a licence allows reuse.
+- Roadmap: no change. Licence and data release not checked.
+
+### Semantic Context Handoff with On-Demand Evidence for Long-Horizon Agents
+<https://arxiv.org/abs/2611.24357> (2026-11-18; abstract read)
+
+- Finding: keeping a compact semantic state apart from addressable action-observation
+  evidence that can re-enter context lifts SWE-bench Pass@1 from 80.0% to 86.9% with 43%
+  fewer tokens than the strongest baseline.
+- Implication: this is resnyn's handle design (ids and previews in results, full text on
+  request through `get_section_evidence` and `find_passages`); it supports keeping tool
+  results small rather than adding anything.
+- Roadmap: no change.
+
 ## 2026-12-03
 
 Five searches (deep-research citation verification, MCP specification releases, long-form

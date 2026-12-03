@@ -111,6 +111,8 @@ def score(run: Run, task: dict[str, Any] | None = None) -> dict[str, Any]:
         "playbook": manifest.get("playbook", ""),
         "host": host_label(manifest),
         "status": manifest["status"],
+        # Match keys of the cited documents, for source overlap across repeated runs.
+        "cited_sources": sorted(cited_keys),
         "checked": {
             "claims": len(claims),
             "quotes": len(evidence),
@@ -211,19 +213,24 @@ def repeated(scores: list[dict[str, Any]], key: str) -> dict[str, Any]:
     2611.19614), so columns compare at the same k. `answer_pass_at_k_se` and
     `answer_pass_hat_k_se` are the standard errors of those means over questions (None
     below two): two columns whose gap is smaller than their errors are not told apart.
-    Groups with no repeated question are left out.
+    `cited_source_overlap` is the mean over questions of the mean pairwise Jaccard of the
+    runs' cited sources: one deep research system repeating a prompt ten times shares
+    under 2% of its citations between runs (arXiv 2610.26421), so a correct answer can
+    rest on different evidence each time. Pairs where neither run cites anything are left
+    out. Groups with no repeated question are left out.
     """
     groups: dict[str, dict[str, list[dict[str, Any]]]] = {}
     for s in scores:
         if s["checked"]["answer_found"] is not None:
             groups.setdefault(s[key] or "-", {}).setdefault(
-                textutil.normalise(s["question"]), []).append(s["checked"])
+                textutil.normalise(s["question"]), []).append(s)
     repeats = {name: [r for r in questions.values() if len(r) > 1]
                for name, questions in sorted(groups.items())}
     repeats = {name: runs for name, runs in repeats.items() if runs}
     k = min((len(r) for runs in repeats.values() for r in runs), default=0)
     result = {}
-    for name, runs in repeats.items():
+    for name, repeated_runs in repeats.items():
+        runs = [[s["checked"] for s in r] for r in repeated_runs]
         found = [(len(r), sum(bool(c["answer_found"]) for c in r)) for r in runs]
         pass_at = [1 - math.comb(n - c, k) / math.comb(n, k) for n, c in found]
         pass_hat = [math.comb(c, k) / math.comb(n, k) for n, c in found]
@@ -241,8 +248,16 @@ def repeated(scores: list[dict[str, Any]], key: str) -> dict[str, Any]:
             "answer_pass_at_k_se": _standard_error(pass_at),
             "answer_pass_hat_k": _mean(pass_hat),
             "answer_pass_hat_k_se": _standard_error(pass_hat),
+            "cited_source_overlap": _mean([_pairwise_jaccard(
+                [set(s.get("cited_sources") or ()) for s in r]) for r in repeated_runs]),
         }
     return result
+
+
+def _pairwise_jaccard(sets: list[set[str]]) -> float | None:
+    """Mean Jaccard over every pair of sets, leaving out pairs that are both empty."""
+    pairs = [len(a & b) / len(a | b) for i, a in enumerate(sets) for b in sets[i + 1:] if a | b]
+    return _mean(pairs)
 
 
 def _quote_holds(run: Run, item: dict[str, Any], texts: dict[str, str]) -> bool:

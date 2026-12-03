@@ -348,7 +348,8 @@ def test_eval_says_whether_every_run_of_a_question_found_the_answer(
         "questions": 1, "runs": 3, "answer_found_any_run": 1.0,
         "answer_found_every_run": 0.0, "answer_quoted_every_run": 0.0,
         "k": 3, "answer_pass_at_k": 1.0, "answer_pass_at_k_se": None,
-        "answer_pass_hat_k": 0.0, "answer_pass_hat_k_se": None}}
+        "answer_pass_hat_k": 0.0, "answer_pass_hat_k_se": None,
+        "cited_source_overlap": 0.0}}
     assert result["repeated_by_host"].keys() == {"-"}
 
     assert cli.main(["eval", "--tasks", str(tasks)]) == 0
@@ -383,6 +384,21 @@ def test_repeated_gives_standard_errors_over_questions():
     result = metrics.repeated(scores, "playbook")["a"]
     assert (result["answer_pass_hat_k"], result["answer_pass_hat_k_se"]) == (0.5, 0.5)
     assert (result["answer_pass_at_k"], result["answer_pass_at_k_se"]) == (0.5, 0.5)
+
+
+def test_repeated_measures_cited_source_overlap_per_question():
+    """Pairwise Jaccard per question, averaged; a pair citing nothing on both sides is skipped."""
+    def score(question, sources):
+        return {"question": question, "playbook": "a", "cited_sources": sources,
+                "checked": {"answer_found": True, "answer_quoted": False}}
+
+    scores = [score("q1", ["arxiv:1", "doi:10.1/x"]), score("q1", ["arxiv:1"]),
+              score("q1", ["arxiv:1", "example.com/a"])]  # pairs: 1/2, 1/3, 1/2
+    scores += [score("q2", []), score("q2", []), score("q2", ["example.com/b"])]  # 0, 0
+    result = metrics.repeated(scores, "playbook")["a"]
+    assert result["cited_source_overlap"] == round((0.444 + 0.0) / 2, 3)
+    assert metrics.repeated([score("q", []), score("q", [])], "playbook")["a"][
+        "cited_source_overlap"] is None
 
 
 def test_eval_reports_bad_task_files_and_empty_selections(tmp_path, capsys):
